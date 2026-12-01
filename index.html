@@ -198,6 +198,19 @@
   }
   #tv-toolbar.horizontal #del-confirm { left: 0; bottom: auto; top: calc(100% + 6px); }
   #del-confirm.open { display: block; }
+  #trade-menu {
+    display: none; position: absolute; z-index: 24; left: 8px; top: 8px;
+    background: #fff; color: #111; border: 1px solid #d0d0d0; border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.16); min-width: 260px; padding: 6px;
+    font-size: 13px; user-select: none;
+  }
+  #trade-menu.open, #trade-menu.open[hidden] { display: block !important; }
+  #trade-menu .trade-menu-risk { display: flex; align-items: center; gap: 8px; padding: 6px 10px 8px; font-size: 12px; color: #444; }
+  #trade-menu .trade-menu-risk input { width: 64px; height: 28px; padding: 0 6px; }
+  #trade-menu button { display: block; width: 100%; text-align: left; min-height: 32px; padding: 0 10px; border: 0; background: #fff; border-radius: 6px; color: #111; font-size: 13px; }
+  #trade-menu button:hover, #trade-menu button:focus { background: #e8f1fb; }
+  #trade-menu .sep { height: 1px; background: #e6e6e6; margin: 4px 6px; }
+  #trade-menu .muted { color: #666; font-size: 11px; padding: 2px 10px 6px; }
   #del-confirm p { margin: 0 0 8px; color: #111; }
   #del-confirm .row { margin: 0; }
   @media (max-width: 700px) {
@@ -521,6 +534,20 @@
           <button type="button" id="zoom-reset" title="Reset zoom, pan, and right space">Reset</button>
         </div>
         <input id="note-input" class="note-input" type="text" placeholder="Note" style="display:none">
+        <div id="trade-menu" hidden>
+          <div class="trade-menu-risk">Risk % of balance <input type="number" id="trade-risk" min="0.1" max="20" step="0.1" value="1"></div>
+          <div class="muted" id="trade-menu-price"></div>
+          <button type="button" data-trade="buy-pending" id="trade-buy-pending">Buy</button>
+          <button type="button" data-trade="sell-pending" id="trade-sell-pending">Sell</button>
+          <div class="sep"></div>
+          <button type="button" data-trade="long" id="trade-long">Place Long position here</button>
+          <button type="button" data-trade="short" id="trade-short">Place Short position here</button>
+          <div class="sep"></div>
+          <button type="button" data-trade="buy-market" id="trade-buy-market">Buy market</button>
+          <button type="button" data-trade="sell-market" id="trade-sell-market">Sell market</button>
+          <div class="sep"></div>
+          <button type="button" data-trade="cancel" id="trade-cancel">Cancel</button>
+        </div>
       </div>
     </div>
   </section>
@@ -556,11 +583,12 @@
         </div>
       </section>
       <section id="positions-sec">
-        <h2>Open positions</h2>
+        <h2>Positions</h2>
         <div style="overflow:auto"><table id="positions-table"></table></div>
       </section>
       <section id="history-sec">
         <h2>Trade history</h2>
+        <div class="row"><button type="button" id="btn-export-journal">Export journal (CSV)</button></div>
         <div style="overflow:auto"><table id="history-table"></table></div>
       </section>
       <section class="help fold" id="help-sec">
@@ -581,6 +609,7 @@
   <div class="fib-panel-inner" role="dialog" aria-labelledby="fib-title">
     <div class="fib-head">
       <h2 id="fib-title">Fibonacci retracement</h2>
+      <button type="button" id="fib-ok">OK</button>
       <button type="button" id="fib-close">Close</button>
     </div>
     <p class="caption" id="draw-settings-cap">Settings apply to this drawing and become the default for the next one of this type.</p>
@@ -1027,14 +1056,19 @@ function usedMarginOf(positions, leverage) {
   var sum = 0, i, p, lev;
   for (i = 0; i < positions.length; i++) {
     p = positions[i];
+    if (p.status === "pending") continue;
     lev = p.leverage && p.leverage > 0 ? p.leverage : leverage;
     sum += notionalUsd(SPECS[p.pair], p.lots, p.entry) / lev;
   }
   return sum;
 }
 function floatingOf(positions, quotes) {
-  var sum = 0, i;
-  for (i = 0; i < positions.length; i++) sum += positionPnl(positions[i], quotes[positions[i].pair]).usd;
+  var sum = 0, i, p;
+  for (i = 0; i < positions.length; i++) {
+    p = positions[i];
+    if (p.status === "pending") continue;
+    sum += positionPnl(p, quotes[p.pair]).usd;
+  }
   return sum;
 }
 function formatPrice(spec, price) { return price.toFixed(spec.digits); }
@@ -1119,6 +1153,7 @@ function rsiOf(values, period) {
   return out;
 }
 function hitLevel(p, q) {
+  if (p.status === "pending") return null;
   if (p.side === "buy") {
     if (p.sl !== null && q.bid <= p.sl) return { reason: "sl", exit: Math.min(q.bid, p.sl) };
     if (p.tp !== null && q.bid >= p.tp) return { reason: "tp", exit: p.tp };
@@ -1278,7 +1313,7 @@ function newDraft(kind, a, b) {
   return d;
 }
 function finishDrawing(d) {
-  var made = { id: "d" + (S.drawId++), pair: d.pair, kind: d.kind, a: d.a, b: d.b, c: d.c, dir: d.dir, style: styleOf(d), locked: !!d.locked, text: d.text };
+  var made = { id: "d" + (S.drawId++), pair: d.pair, kind: d.kind, a: d.a, b: d.b, c: d.c, dir: d.dir, style: styleOf(d), locked: !!d.locked, text: d.text, orderId: d.orderId };
   if (isFibKind(d.kind)) made.fib = cloneFibPrefs(d.fib || (d.kind === "fibext" ? S.fibExtPrefs : S.fibPrefs));
   return made;
 }
@@ -1330,7 +1365,8 @@ function iconSvg(id) {
     cog: '<circle cx="10" cy="10" r="2.2"/><path d="M10 3 V5 M10 15 V17 M3 10 H5 M15 10 H17 M5.2 5.2 L6.6 6.6 M13.4 13.4 L14.8 14.8 M14.8 5.2 L13.4 6.6 M6.6 13.4 L5.2 14.8"/>',
     orient: '<path d="M5 6 H15 M5 10 H12 M5 14 H15"/>',
     collapse: '<path d="M6 10 H14"/>',
-    reset: '<path d="M6 7 A5 5 0 1 0 10 5"/><path d="M6 7 H9 M6 7 V4"/>'
+    reset: '<path d="M6 7 A5 5 0 1 0 10 5"/><path d="M6 7 H9 M6 7 V4"/>',
+    stay: '<path d="M8 3 H12 L13 8 L16 10 V12 H11 V17 H9 V12 H4 V10 L7 8 Z"/>'
   };
   return '<svg viewBox="0 0 20 20" aria-hidden="true">' + (paths[id] || paths.trend) + "</svg>";
 }
@@ -1438,27 +1474,38 @@ function hitDrawing(d, layout, x, y) {
   return null;
 }
 function moveDrawing(d, handle, pt, dt, dp) {
-  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined, style: d.style ? cloneDrawStyle(d.style) : undefined, locked: !!d.locked };
+  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined, style: d.style ? cloneDrawStyle(d.style) : undefined, locked: !!d.locked, orderId: d.orderId };
   if (handle === "body") {
     n.a = { t: n.a.t + dt, p: n.a.p + dp };
     if (n.b) n.b = { t: n.b.t + dt, p: n.b.p + dp };
     if (n.c) n.c = { t: n.c.t + dt, p: n.c.p + dp };
-    return n;
+    return lockLinkedDrawing(n, handle);
   }
   if (handle === "a") n.a = pt;
   if (handle === "b" && n.b) n.b = pt;
   if (handle === "c" && n.c) n.c = pt;
   if (n.kind === "hline" || n.kind === "hray") n.a = { t: handle === "a" ? pt.t : n.a.t, p: pt.p };
   if (n.kind === "vline") n.a = { t: pt.t, p: n.a.p };
+  return lockLinkedDrawing(n, handle);
+}
+function lockLinkedDrawing(n, handle) {
+  var ord = n.orderId ? findOrder(n.orderId) : null;
+  if (ord && ord.status !== "pending") {
+    n.a.p = ord.entry;
+    if (handle === "body") {
+      if (n.b && ord.sl != null) n.b.p = ord.sl;
+      if (n.c && ord.tp != null) n.c.p = ord.tp;
+    }
+  }
   return n;
 }
 function measureLabel(spec, series, a, b) {
   var dp = b.p - a.p, pips = dp / spec.pip, pct = a.p !== 0 ? (dp / a.p) * 100 : 0, bars = barsBetween(series, a.t, b.t), sign = dp > 0 ? "+" : "";
   return [sign + formatPrice(spec, dp) + "  (" + formatPips(pips) + " pips)", sign + pct.toFixed(2) + "%", bars + (bars === 1 ? " bar" : " bars") + "  ·  " + formatDuration(b.t - a.t)];
 }
-function positionLabel(spec, lots, pipVal, entry, sl, tp) {
+function positionLabel(spec, lots, pipVal, entry, sl, tp, status) {
   var riskPips = Math.abs(entry - sl) / spec.pip, rewPips = Math.abs(tp - entry) / spec.pip, rr = riskPips > 0 ? rewPips / riskPips : 0;
-  return ["Risk " + formatPips(-riskPips) + " pips  ·  " + formatUsd(riskPips * pipVal * lots), "Reward " + formatPips(rewPips) + " pips  ·  " + formatUsd(rewPips * pipVal * lots), "R:R  1:" + rr.toFixed(2) + "  ·  " + lots.toFixed(2) + " lot"];
+  return [(status === "pending" ? "Pending  " : "") + "Entry " + formatPrice(spec, entry), "SL " + formatPrice(spec, sl) + "  ·  " + formatPips(-riskPips) + " pips  ·  " + formatUsd(riskPips * pipVal * lots), "TP " + formatPrice(spec, tp) + "  ·  " + formatPips(rewPips) + " pips  ·  " + formatUsd(rewPips * pipVal * lots), "R:R  1:" + rr.toFixed(2) + "  ·  " + lots.toFixed(2) + " lot  ·  " + formatUsd(rewPips * pipVal * lots) + " reward"];
 }
 function fillLabel(ctx, x, y, lines) {
   var w = 0, i, h, bx, by;
@@ -1553,7 +1600,10 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       ctx.strokeStyle = CHART.sl; ctx.strokeRect(lft, Math.min(ya, ySl), wid, Math.abs(ySl - ya) || 1);
       ctx.strokeStyle = CHART.tp; ctx.strokeRect(lft, Math.min(ya, yTp), wid, Math.abs(yTp - ya) || 1);
       ctx.strokeStyle = CHART.entry; ctx.beginPath(); ctx.moveTo(lft, ya); ctx.lineTo(lft + wid, ya); ctx.stroke();
-      if (sty.showLabel) fillLabel(ctx, lft, Math.min(ya, ySl, yTp), positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p));
+      if (sty.showLabel) {
+        var ord = d.orderId ? findOrder(d.orderId) : null;
+        fillLabel(ctx, lft, Math.min(ya, ySl, yTp), positionLabel(spec, ord ? ord.lots : lots, pipVal, d.a.p, d.b.p, d.c.p, ord && ord.status));
+      }
     }
     ctx.setLineDash([]);
     if (selected && !(S && S.hideDrawings)) {
@@ -1580,6 +1630,10 @@ function persistState(engineSnap) {
     toolbar: cloneToolbar(S.toolbar),
     lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
     hideDrawings: !!S.hideDrawings,
+    stayInTool: S.stayInTool !== false,
+    riskPct: S.riskPct == null ? "1" : String(S.riskPct),
+    journal: S.journal || [],
+    nextOrderId: S.nextOrderId || 1,
     lockAll: !!S.lockAll,
     dockOpen: !!S.dockOpen,
     rightPadFrac: currentPadFrac(),
@@ -1611,27 +1665,39 @@ function persistAndWait() {
 }
 
 function closeMany(ids, current, bal, hist, qmap) {
-  var nextBal = bal, nextHist = hist.slice(), remain = [], i, p, hit, pnl;
+  var nextBal = bal, nextHist = hist.slice(), remain = [], i, p, hit, pnl, nowT;
   for (i = 0; i < current.length; i++) {
     p = current[i];
     hit = null;
     ids.forEach(function (x) { if (x.id === p.id) hit = x; });
     if (!hit) { remain.push(p); continue; }
+    if (p.status === "pending") {
+      journalEvent({ time: S.engine.pairs[p.pair].forming.t, event: "cancel", pair: p.pair, tf: p.tf || S.tf, side: p.side, entry: p.entry, sl: p.sl, tp: p.tp, lots: p.lots, rr: p.rr, result: "cancelled", reason: hit.reason || "cancel", id: p.id });
+      dropOrderDrawing(p.id);
+      continue;
+    }
     pnl = pnlUsd(SPECS[p.pair], p.side, p.lots, p.entry, hit.exit);
     nextBal += pnl.usd;
-    nextHist.unshift({ id: p.id, pair: p.pair, side: p.side, lots: p.lots, entry: p.entry, exit: hit.exit, pips: pnl.pips, usd: pnl.usd, reason: hit.reason, closedAt: S.engine.pairs[p.pair].forming.t });
+    nowT = S.engine.pairs[p.pair].forming.t;
+    nextHist.unshift({ id: p.id, pair: p.pair, side: p.side, lots: p.lots, entry: p.entry, exit: hit.exit, pips: pnl.pips, usd: pnl.usd, reason: hit.reason, closedAt: nowT, sl: p.sl, tp: p.tp, tf: p.tf || S.tf, rr: p.rr != null ? p.rr : rrOf(p.entry, p.sl, p.tp) });
+    journalEvent({ time: nowT, event: "close", pair: p.pair, tf: p.tf || S.tf, side: p.side, entry: p.entry, sl: p.sl, tp: p.tp, lots: p.lots, rr: p.rr != null ? p.rr : rrOf(p.entry, p.sl, p.tp), exit: hit.exit, pips: pnl.pips, usd: pnl.usd, result: pnl.usd > 0 ? "win" : pnl.usd < 0 ? "loss" : "even", reason: hit.reason, id: p.id });
+    dropOrderDrawing(p.id);
   }
   if (nextHist.length > 200) nextHist.length = 200;
+  lastPosSig = "";
   return { positions: remain, balance: nextBal, history: nextHist };
 }
 
 function applyClosesAndStopout() {
-  var qmap = allQuotes(S.engine), list = S.positions, bal = S.balance, hist = S.history, hits = [], i, p, hit, used, equity, flatten, res;
+  var qmap = allQuotes(S.engine), list, bal = S.balance, hist = S.history, hits = [], i, p, hit, used, equity, flatten, res;
+  S.quotes = qmap;
+  applyPendingFills();
+  list = S.positions;
   for (i = 0; i < list.length; i++) { p = list[i]; hit = hitLevel(p, qmap[p.pair]); if (hit) hits.push({ id: p.id, reason: hit.reason, exit: hit.exit }); }
   if (hits.length) { res = closeMany(hits, list, bal, hist, qmap); list = res.positions; bal = res.balance; hist = res.history; }
   used = usedMarginOf(list, S.leverage); equity = bal + floatingOf(list, qmap);
-  if (list.length && (equity <= used * 0.5 || equity <= 0)) {
-    flatten = list.map(function (pp) { return { id: pp.id, reason: "stopout", exit: markPrice(pp.side, qmap[pp.pair]) }; });
+  if (list.filter(function (pp) { return pp.status !== "pending"; }).length && (equity <= used * 0.5 || equity <= 0)) {
+    flatten = list.filter(function (pp) { return pp.status !== "pending"; }).map(function (pp) { return { id: pp.id, reason: "stopout", exit: markPrice(pp.side, qmap[pp.pair]) }; });
     res = closeMany(flatten, list, bal, hist, qmap);
     list = res.positions; bal = res.balance; hist = res.history;
     setNotice("Stop-out: equity fell to half of used margin or below zero. All simulated positions were closed.");
@@ -1641,7 +1707,7 @@ function applyClosesAndStopout() {
 
 function flattenAll(reason) {
   var qmap = allQuotes(S.engine);
-  var ids = S.positions.map(function (p) { return { id: p.id, reason: reason, exit: markPrice(p.side, qmap[p.pair]) }; });
+  var ids = S.positions.map(function (p) { return { id: p.id, reason: reason, exit: p.status === "pending" ? p.entry : markPrice(p.side, qmap[p.pair]) }; });
   var res = closeMany(ids, S.positions, S.balance, S.history, qmap);
   S.positions = res.positions; S.balance = res.balance; S.history = res.history;
 }
@@ -2068,19 +2134,22 @@ function renderUI() {
     : "Lot size must be between 0.01 and 10. Starting balance applies when you reset the account.";
 
   var posSec = document.getElementById("positions-sec");
-  var posSig = S.positions.map(function (p) { return p.id; }).join(",");
+  var posSig = S.positions.map(function (p) { return p.id + ":" + (p.status || "open") + ":" + p.entry + ":" + p.sl + ":" + p.tp + ":" + p.lots + ":" + (p.type || ""); }).join(",");
   if (S.positions.length) {
     posSec.className = "show";
     if (posSig !== lastPosSig) {
       lastPosSig = posSig;
       document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
-        var ps = SPECS[p.pair], pnl = positionPnl(p, S.quotes[p.pair]), tone = pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "";
-        return "<tr data-pos='" + p.id + "'><td>" + ps.label + "</td><td>" + (p.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + p.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, p.entry) + "</td><td class='num'>" + (p.sl !== null ? formatPrice(ps, p.sl) : "—") + " / " + (p.tp !== null ? formatPrice(ps, p.tp) : "—") + "</td><td class='num " + tone + "' data-pnl='" + p.id + "'>" + formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd) + "</td><td class='num'><button type='button' data-close='" + p.id + "'>Close</button></td></tr>";
+        var ps = SPECS[p.pair], pending = p.status === "pending", pnl = pending ? { pips: 0, usd: 0 } : positionPnl(p, S.quotes[p.pair]), tone = pending ? "" : (pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "");
+        var side = pending ? ((p.side === "buy" ? "Buy " : "Sell ") + (p.type === "stop" ? "stop" : (p.type === "market" ? "market" : "limit"))) : (p.side === "buy" ? "Buy" : "Sell");
+        var action = pending ? ("<button type='button' data-cancel='" + p.id + "'>Cancel</button>") : ("<button type='button' data-close='" + p.id + "'>Close</button>");
+        return "<tr data-pos='" + p.id + "'><td>" + ps.label + "</td><td>" + side + "</td><td class='num'>" + p.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, p.entry) + "</td><td class='num'>" + (p.sl !== null ? formatPrice(ps, p.sl) : "—") + " / " + (p.tp !== null ? formatPrice(ps, p.tp) : "—") + "</td><td class='num " + tone + "' data-pnl='" + p.id + "'>" + (pending ? "Pending" : (formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd))) + "</td><td class='num'>" + action + "</td></tr>";
       }).join("") + "</tbody>";
     } else {
       S.positions.forEach(function (p) {
         var cell = document.querySelector("#positions-table [data-pnl='" + p.id + "']");
         if (!cell) return;
+        if (p.status === "pending") { cell.className = "num"; cell.textContent = "Pending"; return; }
         var pnl = positionPnl(p, S.quotes[p.pair]), tone = pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "";
         cell.className = "num " + tone;
         cell.textContent = formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd);
@@ -2143,7 +2212,7 @@ function initControls() {
       gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
     });
     gapHtml += "</div>";
-    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button>" + gapHtml;
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button>" + gapHtml;
   }
   if (left) {
     left.innerHTML = "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>" +
@@ -2164,6 +2233,7 @@ function initControls() {
     "<label class='field'>Leverage<select id='inp-lev'><option value='30'>1:30</option><option value='50'>1:50</option><option value='100'>1:100</option></select></label>" +
     "<label class='field'>Stop loss, pips<input type='number' id='inp-sl' value='" + S.slPips + "' placeholder='Optional'></label>" +
     "<label class='field'>Take profit, pips<input type='number' id='inp-tp' value='" + S.tpPips + "' placeholder='Optional'></label>" +
+    "<label class='field'>Risk, % of balance<input type='number' id='inp-risk' value='" + S.riskPct + "' step='0.1' min='0.1' max='20'></label>" +
     "<label class='field'>Starting balance<input type='number' id='inp-start' value='" + S.startDraft + "'></label>";
   document.getElementById("inp-lev").value = String(S.leverage);
 
@@ -2185,6 +2255,7 @@ function bindOnce() {
     var gapBtn = e.target.closest && e.target.closest("[data-gap]");
     if (e.target.id === "btn-play") { S.playing = !S.playing; S.lastTick = 0; S.acc = 0; initControls(); }
     if (e.target.id === "btn-seed") requestNewSeed();
+    if (e.target.id === "btn-export-journal-more") exportJournalCsv();
     if (gapBtn) { setRightPadFrac(gapBtn.getAttribute("data-gap")); }
     if (e.target.id === "btn-fav") {
       var ix = S.favorites.indexOf(S.tf);
@@ -2204,6 +2275,7 @@ function bindOnce() {
     if (e.target.id === "inp-sl") S.slPips = e.target.value;
     if (e.target.id === "inp-tp") S.tpPips = e.target.value;
     if (e.target.id === "inp-start") S.startDraft = e.target.value;
+    if (e.target.id === "inp-risk") { S.riskPct = e.target.value; persist(); }
     renderUI();
   });
   document.getElementById("ticket-row").addEventListener("change", function (e) {
@@ -2214,11 +2286,12 @@ function bindOnce() {
   document.getElementById("btn-sell").addEventListener("click", function () { openTrade("sell"); });
   document.getElementById("btn-reset-acct").addEventListener("click", requestResetAccount);
   document.getElementById("positions-sec").addEventListener("pointerdown", function (e) {
-    var btn = e.target.closest && e.target.closest("[data-close]");
+    var btn = e.target.closest && e.target.closest("[data-close], [data-cancel]");
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
-    closeOne(btn.getAttribute("data-close"));
+    if (btn.hasAttribute("data-cancel")) cancelOrder(btn.getAttribute("data-cancel"));
+    else closeOne(btn.getAttribute("data-close"));
   });
   document.getElementById("btn-action-ok").addEventListener("click", function () {
     var fn = pendingAction;
@@ -2232,24 +2305,26 @@ function bindOnce() {
     tool = t.getAttribute && t.getAttribute("data-tool");
     fly = t.getAttribute && t.getAttribute("data-flyout");
     if (fly) {
-      e.stopPropagation();
+      e.stopPropagation(); e.preventDefault();
       grp = document.getElementById("fly-" + fly);
+      var wasOpen = !!(grp && grp.classList.contains("open"));
       closeFlyouts();
-      if (grp) grp.classList.toggle("open");
+      if (grp && !wasOpen) grp.classList.add("open");
       return;
     }
     if (tool) { e.stopPropagation(); setTool(tool); return; }
+    if (t.id === "btn-stay") { S.stayInTool = !S.stayInTool; renderToolbar(); persist(); return; }
     if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
     if (t.id === "btn-lock-all") { S.lockAll = !S.lockAll; renderToolbar(); updateContextBar(); persist(); }
     if (t.id === "btn-hide-all") { S.hideDrawings = !S.hideDrawings; renderToolbar(); scheduleDraw(); updateNavButtons(); persist(); }
-    if (t.id === "btn-del" && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; closeFibPanel(); drawChart(); renderToolbar(); persist(); }
+    if (t.id === "btn-del" && S.selectedId) { removeDrawing(S.selectedId); closeFibPanel(); drawChart(); renderToolbar(); persist(); }
     if (t.id === "btn-clear") {
       e.stopPropagation();
       conf = document.getElementById("del-confirm");
       if (conf) conf.classList.toggle("open");
     }
     if (t.id === "btn-del-confirm") {
-      S.drawings = S.drawings.filter(function (d) { return d.pair !== S.pair; });
+      S.drawings.filter(function (d) { return d.pair === S.pair; }).forEach(function (d) { removeDrawing(d.id); });
       S.selectedId = null; closeFibPanel(); closeFlyouts(); drawChart(); renderToolbar(); persist();
     }
     if (t.id === "btn-del-cancel") closeFlyouts();
@@ -2282,6 +2357,8 @@ function bindOnce() {
     document.getElementById(id).addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   });
   document.getElementById("fib-close").addEventListener("click", closeFibPanel);
+  var fibOk = document.getElementById("fib-ok");
+  if (fibOk) fibOk.addEventListener("click", closeFibPanel);
   document.getElementById("fib-panel").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   document.getElementById("fib-panel").addEventListener("change", function (e) {
     if (e.target && (e.target.getAttribute("data-fib") || e.target.getAttribute("data-ds"))) applyFibPanel();
@@ -2336,6 +2413,29 @@ function bindOnce() {
   tbEl.addEventListener("pointermove", function (e) { e.stopPropagation(); });
   tbEl.addEventListener("wheel", function (e) { e.stopPropagation(); });
   tbEl.addEventListener("touchstart", function (e) { e.stopPropagation(); }, { passive: true });
+  function guardMenu(el) {
+    if (!el) return;
+    ["pointerdown", "pointerup", "pointermove", "click", "touchstart", "touchend", "wheel"].forEach(function (ev) {
+      el.addEventListener(ev, function (e) { e.stopPropagation(); }, ev === "touchstart" || ev === "wheel" ? { passive: true } : false);
+    });
+  }
+  guardMenu(document.getElementById("tv-toolbar"));
+  guardMenu(document.getElementById("ctx-bar"));
+  guardMenu(document.getElementById("fib-panel"));
+  guardMenu(document.getElementById("bottom-dock"));
+  guardMenu(document.getElementById("action-confirm"));
+  guardMenu(document.getElementById("trade-menu"));
+  var exportBtn = document.getElementById("btn-export-journal");
+  if (exportBtn) exportBtn.addEventListener("click", function () { exportJournalCsv(); });
+  var tradeMenu = document.getElementById("trade-menu");
+  if (tradeMenu) {
+    tradeMenu.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest("[data-trade]");
+      if (btn) onTradeMenuAction(btn.getAttribute("data-trade"));
+    });
+    var riskInp = document.getElementById("trade-risk");
+    if (riskInp) riskInp.addEventListener("input", function () { S.riskPct = riskInp.value; persist(); });
+  }
   var ctxBar = document.getElementById("ctx-bar");
   ctxBar.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   ctxBar.addEventListener("input", function (e) {
@@ -2352,15 +2452,16 @@ function bindOnce() {
       patchDrawing(d.id, function (x) { x = Object.assign({}, x); x.locked = !x.locked; return x; });
       persist(); scheduleDraw(); updateContextBar();
     }
+    if (t.id === "ctx-cancel" && d.orderId) { cancelOrder(d.orderId); return; }
+    if (t.id === "ctx-close" && d.orderId) { closeOne(d.orderId); return; }
     if (t.id === "ctx-delete") {
-      S.drawings = S.drawings.filter(function (x) { return x.id !== d.id; });
-      S.selectedId = null; closeFibPanel(); persist(); scheduleDraw(); renderToolbar(); updateNavButtons();
+      removeDrawing(d.id);
+      closeFibPanel(); persist(); scheduleDraw(); renderToolbar(); updateNavButtons();
     }
   });
   document.addEventListener("pointerdown", function (e) {
-    var tb = document.getElementById("tv-toolbar");
-    if (tb && tb.contains(e.target)) return;
-    closeFlyouts();
+    if (isUiChrome(e.target)) return;
+    if (isEmptyChartTarget(e.target) && (!S || S.tool === "cursor")) { closeFlyouts(); hideTradeMenu(); }
   });
   document.getElementById("btn-dock").addEventListener("click", function () { setDockOpen(!(S && S.dockOpen)); });
   document.getElementById("btn-more-top").addEventListener("click", function (e) {
@@ -2396,8 +2497,14 @@ function bindOnce() {
 
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
   var opts = { passive: false, capture: true };
+  function isUiChrome(el) {
+    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
+  }
+  function isEmptyChartTarget(el) {
+    return !!(el && (el.id === "chart" || el.tagName === "CANVAS"));
+  }
   function isChromeTarget(el) {
-    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #note-input, #fib-panel, .zoom-btns"));
+    return isUiChrome(el);
   }
   function onWheel(e) {
     if (isChromeTarget(e.target)) return;
@@ -2448,6 +2555,13 @@ function bindOnce() {
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointerleave", function () { S.hover = null; drawChart(); });
   canvas.addEventListener("dblclick", onDblClick);
+  canvas.addEventListener("contextmenu", function (e) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    var pt = boxXY(e);
+    if (!S.layout || onPriceAxis(S.layout, pt.x) || onTimeAxis(S.layout, pt.y)) return;
+    showTradeMenuAt(pt.x, pt.y);
+  });
 
   note.addEventListener("keydown", function (e) {
     if (e.key === "Enter") commitNote();
@@ -2458,8 +2572,8 @@ function bindOnce() {
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
-    if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; closeFibPanel(); drawChart(); persist(); }
+    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { removeDrawing(S.selectedId); closeFibPanel(); drawChart(); persist(); }
   });
   window.addEventListener("resize", function () { applyCompactChrome(); clampToolbar(); scheduleDraw(); });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { clampToolbar(); scheduleDraw(); }).observe(box);
@@ -2477,9 +2591,12 @@ function onPointerDown(e) {
   var layout = S.layout, pt, p, canvas, isTouch;
   if (!layout) return;
   canvas = document.getElementById("chart");
+  if (e.button === 2 || e.button === 3) return;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   p = boxXY(e);
   isTouch = e.pointerType === "touch";
+  clearLongPress();
+  if (S.tradeMenu) hideTradeMenu();
   if (onPriceAxis(layout, p.x)) {
     var range = S.priceScale.auto ? S.autoRange : S.priceScale;
     S.drag = { mode: "price", startY: p.y, minP: range.minP, maxP: range.maxP };
@@ -2495,7 +2612,8 @@ function onPointerDown(e) {
   }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
   if (isTouch && S.tool === "cursor") {
-    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor" };
+    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor", _moved: false };
+    armLongPress(p.x, p.y);
     return;
   }
   if (S.tool === "cursor") {
@@ -2512,14 +2630,15 @@ function onPointerDown(e) {
     S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap() }; updateNavButtons(); return;
   }
   if (isTouch) {
-    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch" };
+    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", _moved: false };
+    armLongPress(p.x, p.y);
     return;
   }
   if (S.tool === "text") { S.textEdit = { x: p.x, y: p.y, a: snapTo(layout, p.x, p.y, S.magnet) }; showNote(p.x, p.y); return; }
   pt = snapTo(layout, p.x, p.y, S.magnet);
   if (S.tool === "hline" || S.tool === "vline") {
     var d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
-    S.drawings.push(d); S.selectedId = d.id; scheduleDraw(); persist(); return;
+    S.drawings.push(d); S.selectedId = d.id; if (!S.stayInTool) setTool("cursor"); scheduleDraw(); persist(); return;
   }
   S.drag = { mode: "draw", start: pt };
   S.draft = newDraft(S.tool, pt, pt);
@@ -2538,14 +2657,18 @@ function onPointerMove(e) {
   }
   if (S.drag.mode === "pending") {
     if (Math.hypot(p.x - S.drag.startX, p.y - S.drag.startY) < 12) return;
+    S.drag._moved = true;
+    clearLongPress();
     if (S.tool === "cursor" || S.drag.intent === "cursor") {
       S.drag = { mode: "pan", startX: S.drag.startX, startY: S.drag.startY, startOffset: S.drag.startOffset, startGap: S.drag.startGap != null ? S.drag.startGap : currentRightGap() };
     } else if (S.tool === "hline" || S.tool === "vline" || S.tool === "text") {
       return;
     } else {
       pt = snapTo(layout, S.drag.startX, S.drag.startY, S.magnet);
+      var nowPt = snapTo(layout, p.x, p.y, S.magnet);
       S.drag = { mode: "draw", start: pt };
-      S.draft = newDraft(S.tool, pt, pt);
+      S.draft = newDraft(S.tool, pt, nowPt);
+      if (S.tool === "long" || S.tool === "short") S.draft.c = { t: nowPt.t, p: pt.p + 2 * (pt.p - nowPt.p) };
       scheduleDraw();
       return;
     }
@@ -2588,6 +2711,7 @@ function onPointerMove(e) {
     if (!cur || isLocked(cur)) return;
     next = moveDrawing(cur, S.drag.handle, pt, pt.t - S.drag.last.t, pt.p - S.drag.last.p);
     S.drawings = S.drawings.map(function (d) { return d.id === S.drag.id ? next : d; });
+    if (next.orderId) syncOrderFromDrawing(next);
     S.drag.last = pt; scheduleDraw(); return;
   }
   if (S.drag.mode === "draw") {
@@ -2600,7 +2724,9 @@ function onPointerMove(e) {
 }
 
 function onPointerUp(e) {
-  var drag = S.drag, d, made, p, pt;
+  var drag = S.drag, d, made, p, pt, cur, i;
+  clearLongPress();
+  if (S && S._suppressNextUp) { S._suppressNextUp = false; S.drag = null; return; }
   S.drag = null;
   if (!drag) return;
   if (drag.mode === "pending") {
@@ -2629,7 +2755,7 @@ function onPointerUp(e) {
     if (S.tool === "hline" || S.tool === "vline") {
       pt = snapTo(S.layout, drag.startX, drag.startY, S.magnet);
       d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
-      S.drawings.push(d); S.selectedId = d.id; persist(); scheduleDraw();
+      S.drawings.push(d); S.selectedId = d.id; if (!S.stayInTool) setTool("cursor"); persist(); scheduleDraw();
     }
     return;
   }
@@ -2641,12 +2767,18 @@ function onPointerUp(e) {
     if (d.kind === "hray" || d.kind === "trend" || d.kind === "ray" || d.kind === "rect" || d.kind === "fib" || d.kind === "fibext" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
       if (d.b && (d.a.t !== d.b.t || d.a.p !== d.b.p)) {
         made = finishDrawing(d);
-        S.drawings.push(made); S.selectedId = made.id; persist();
+        if (made.kind === "long" || made.kind === "short") attachOrderFromDrawing(made);
+        S.drawings.push(made); S.selectedId = made.id; if (!S.stayInTool) setTool("cursor"); persist();
       }
     }
     scheduleDraw();
   }
-  if (drag.mode === "move") persist();
+  if (drag.mode === "move") {
+    cur = null;
+    for (i = 0; i < S.drawings.length; i++) if (S.drawings[i].id === drag.id) cur = S.drawings[i];
+    if (cur && cur.orderId) syncOrderFromDrawing(cur);
+    persist();
+  }
 }
 
 function hitAt(layout, x, y) {
@@ -2682,9 +2814,298 @@ function commitNote() {
   if (!S.textEdit) return;
   if (value) {
     var d = finishDrawing({ pair: S.pair, kind: "text", a: S.textEdit.a, text: value, style: defaultDrawStyle() });
-    S.drawings.push(d); S.selectedId = d.id; setTool("cursor"); persist();
+    S.drawings.push(d); S.selectedId = d.id; if (!S.stayInTool) setTool("cursor"); persist();
   }
   S.textEdit = null; drawChart();
+}
+
+
+function parseRiskPct(raw) {
+  var n = Number(raw);
+  if (!isFinite(n) || n <= 0) return 1;
+  if (n > 20) return 20;
+  return n;
+}
+function riskLots(spec, entry, sl, balance, riskPct, mid) {
+  var riskPips, pv, usd, lots;
+  riskPips = Math.abs(entry - sl) / spec.pip;
+  if (!(riskPips > 0)) riskPips = 20;
+  pv = pipValuePerLot(spec, mid != null ? mid : entry);
+  usd = Math.max(0, Number(balance) || 0) * (parseRiskPct(riskPct) / 100);
+  lots = pv > 0 ? usd / (riskPips * pv) : 0.01;
+  lots = Math.round(lots * 100) / 100;
+  if (lots < 0.01) lots = 0.01;
+  if (lots > 10) lots = 10;
+  return lots;
+}
+function defaultLevels(side, entry, spec) {
+  var slPips = parsePips(S.slPips), tpPips = parsePips(S.tpPips), dir = side === "buy" ? 1 : -1;
+  if (slPips === null) slPips = 20;
+  if (tpPips === null) tpPips = slPips * 2;
+  return { sl: entry - dir * slPips * spec.pip, tp: entry + dir * tpPips * spec.pip, slPips: slPips, tpPips: tpPips };
+}
+function orderTypeFor(side, entry, q) {
+  var eps = 0.00005, spec;
+  if (!q) return "market";
+  spec = SPECS[S && S.pair] || { pip: 0.0001 };
+  eps = spec.pip * 0.5;
+  if (side === "buy") {
+    if (Math.abs(entry - q.ask) <= eps) return "market";
+    return entry < q.ask ? "limit" : "stop";
+  }
+  if (Math.abs(entry - q.bid) <= eps) return "market";
+  return entry > q.bid ? "limit" : "stop";
+}
+function findOrder(id) {
+  var i;
+  if (!id || !S) return null;
+  for (i = 0; i < S.positions.length; i++) if (S.positions[i].id === id) return S.positions[i];
+  return null;
+}
+function findDrawingByOrder(id) {
+  var i;
+  if (!id || !S) return null;
+  for (i = 0; i < S.drawings.length; i++) if (S.drawings[i].orderId === id) return S.drawings[i];
+  return null;
+}
+function dropOrderDrawing(id) {
+  var d = findDrawingByOrder(id);
+  if (!d) return;
+  S.drawings = S.drawings.filter(function (x) { return x.id !== d.id; });
+  if (S.selectedId === d.id) S.selectedId = null;
+}
+function removeDrawing(id) {
+  var d = null, i, ord;
+  if (!S) return;
+  for (i = 0; i < S.drawings.length; i++) if (S.drawings[i].id === id) d = S.drawings[i];
+  if (!d) return;
+  if (d.orderId) {
+    ord = findOrder(d.orderId);
+    if (ord && ord.status === "pending") { cancelOrder(ord.id); return; }
+    if (ord) ord.drawId = null;
+  }
+  S.drawings = S.drawings.filter(function (x) { return x.id !== id; });
+  if (S.selectedId === id) S.selectedId = null;
+}
+function rrOf(entry, sl, tp) {
+  var risk = Math.abs((entry || 0) - (sl || entry || 0)), rew = Math.abs((tp || entry || 0) - (entry || 0));
+  return risk > 0 ? rew / risk : 0;
+}
+function journalEvent(row) {
+  if (!S) return;
+  if (!S.journal) S.journal = [];
+  S.journal.unshift(row);
+  if (S.journal.length > 500) S.journal.length = 500;
+}
+function exportJournalCsv() {
+  var header = "Time,Event,Pair,Timeframe,Side,Entry,SL,TP,Lots,R:R,Exit,Pips,USD,Result,Reason\n";
+  var lines = ((S && S.journal) || []).map(function (r) {
+    function csv(v) { if (v == null || v === "") return ""; var s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+    function px(pair, v) { var sp = SPECS[pair] || { digits: 5 }; return v == null || v === "" ? "" : formatPrice(sp, v); }
+    return [csv(r.time != null ? formatWhen(r.time) : ""), csv(r.event), csv(r.pair), csv(r.tf), csv(r.side), csv(px(r.pair, r.entry)), csv(px(r.pair, r.sl)), csv(px(r.pair, r.tp)), csv(r.lots != null && r.lots !== "" ? Number(r.lots).toFixed(2) : ""), csv(r.rr != null && r.rr !== "" ? Number(r.rr).toFixed(2) : ""), csv(px(r.pair, r.exit)), csv(r.pips != null && r.pips !== "" ? formatPips(r.pips) : ""), csv(r.usd != null && r.usd !== "" ? (Math.round(r.usd * 100) / 100) : ""), csv(r.result || ""), csv(r.reason || "")].join(",");
+  }).join("\n");
+  var text = header + lines + (lines ? "\n" : "");
+  try {
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "forex-practice-journal.csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (err) {} }, 1000);
+  } catch (err) {}
+  return text;
+}
+function hideTradeMenu() {
+  var el = document.getElementById("trade-menu");
+  if (el) { el.classList.remove("open"); el.hidden = true; }
+  if (S) S.tradeMenu = null;
+}
+function showTradeMenuAt(x, y) {
+  var el = document.getElementById("trade-menu"), box, layout, price, q, spec, t, buyType, sellType, riskInp, pxEl, w, h, left, top;
+  if (!S || !S.layout) return;
+  layout = S.layout;
+  box = document.getElementById("chart-box");
+  price = priceAtY(layout, y);
+  t = timeAtX(layout, x);
+  S.quotes = allQuotes(S.engine);
+  q = S.quotes[S.pair];
+  spec = SPECS[S.pair];
+  buyType = orderTypeFor("buy", price, q);
+  sellType = orderTypeFor("sell", price, q);
+  S.tradeMenu = { x: x, y: y, price: price, t: t };
+  if (document.getElementById("trade-buy-pending")) {
+    document.getElementById("trade-buy-pending").textContent = (buyType === "stop" ? "Buy stop" : buyType === "market" ? "Buy market" : "Buy limit") + " @ " + formatPrice(spec, price);
+    document.getElementById("trade-sell-pending").textContent = (sellType === "stop" ? "Sell stop" : sellType === "market" ? "Sell market" : "Sell limit") + " @ " + formatPrice(spec, price);
+  }
+  pxEl = document.getElementById("trade-menu-price");
+  if (pxEl) pxEl.textContent = spec.label + "  " + formatPrice(spec, price);
+  riskInp = document.getElementById("trade-risk");
+  if (riskInp) riskInp.value = parseRiskPct(S.riskPct);
+  if (el && box) {
+    el.hidden = false; el.classList.add("open");
+    w = el.offsetWidth || 260; h = el.offsetHeight || 280;
+    left = Math.max(4, Math.min(x + 8, box.clientWidth - w - 4));
+    top = Math.max(4, Math.min(y + 8, box.clientHeight - h - 4));
+    el.style.left = left + "px"; el.style.top = top + "px";
+  }
+}
+function onTradeMenuAction(action) {
+  var tm = S && S.tradeMenu;
+  if (action === "cancel" || !tm) { hideTradeMenu(); return; }
+  placeChartTrade({ action: action, price: tm.price, t: tm.t });
+  hideTradeMenu();
+}
+function clearLongPress() {
+  if (S && S._longPress) { clearTimeout(S._longPress); S._longPress = 0; }
+}
+function armLongPress(x, y) {
+  clearLongPress();
+  S._longPress = setTimeout(function () {
+    S._longPress = 0;
+    if (!S || !S.drag || S.drag._moved) return;
+    S.drag = null;
+    S._suppressNextUp = true;
+    showTradeMenuAt(x, y);
+  }, 500);
+}
+function nextOrderId() {
+  var n = S.nextOrderId || S.nextId || 1;
+  S.nextOrderId = n + 1;
+  if (n >= (S.nextId || 1)) S.nextId = n + 1;
+  return String(n);
+}
+function placeChartTrade(opts) {
+  var action = opts.action, price = opts.price, t = opts.t, q, spec, side, type, levels, lots, order, drawing, mid, nowT, widthMs, used, floating, free, required;
+  if (!S) return null;
+  S.quotes = allQuotes(S.engine);
+  q = S.quotes[S.pair];
+  spec = SPECS[S.pair];
+  nowT = S.engine.pairs[S.pair].forming.t;
+  widthMs = (TF_MS[S.tf] || 86400000) * 8;
+  if (t == null) t = nowT + widthMs / 8;
+  mid = (q.ask + q.bid) / 2;
+  if (action === "buy-market") { side = "buy"; type = "market"; price = q.ask; }
+  else if (action === "sell-market") { side = "sell"; type = "market"; price = q.bid; }
+  else if (action === "long" || action === "buy-pending") { side = "buy"; type = orderTypeFor("buy", price, q); }
+  else if (action === "short" || action === "sell-pending") { side = "sell"; type = orderTypeFor("sell", price, q); }
+  else return null;
+  levels = defaultLevels(side, price, spec);
+  lots = riskLots(spec, price, levels.sl, S.balance, S.riskPct, mid);
+  if (type === "market") {
+    used = usedMarginOf(S.positions, S.leverage);
+    floating = floatingOf(S.positions, S.quotes);
+    free = S.balance + floating - used;
+    required = notionalUsd(spec, lots, mid) / S.leverage;
+    if (free < required) { setNotice("Not enough free margin for that lot size, or the lot size is outside 0.01–10."); return null; }
+  }
+  order = { id: nextOrderId(), pair: S.pair, side: side, lots: lots, entry: price, sl: levels.sl, tp: levels.tp, leverage: S.leverage, openedAt: nowT, status: type === "market" ? "open" : "pending", type: type, tf: S.tf, rr: rrOf(price, levels.sl, levels.tp) };
+  drawing = finishDrawing({ pair: S.pair, kind: side === "buy" ? "long" : "short", a: { t: t, p: price }, b: { t: t + widthMs, p: levels.sl }, c: { t: t + widthMs, p: levels.tp }, style: defaultDrawStyle() });
+  drawing.orderId = order.id;
+  order.drawId = drawing.id;
+  S.drawings.push(drawing);
+  S.selectedId = drawing.id;
+  S.positions.push(order);
+  if (type === "market") {
+    journalEvent({ time: nowT, event: "fill", pair: order.pair, tf: order.tf, side: order.side, entry: order.entry, sl: order.sl, tp: order.tp, lots: order.lots, rr: order.rr, result: "open", reason: "market", id: order.id });
+    setNotice(null);
+  } else {
+    journalEvent({ time: nowT, event: "pending", pair: order.pair, tf: order.tf, side: order.side, entry: order.entry, sl: order.sl, tp: order.tp, lots: order.lots, rr: order.rr, result: "pending", reason: type, id: order.id });
+  }
+  lastPosSig = "";
+  renderUI(); persist(); scheduleDraw(); updateNavButtons();
+  return order;
+}
+function attachOrderFromDrawing(d) {
+  var side, q, type, lots, order, mid, spec;
+  if (!d || (d.kind !== "long" && d.kind !== "short") || d.orderId) return;
+  if (!d.b || !d.c) return;
+  side = d.kind === "long" ? "buy" : "sell";
+  S.quotes = allQuotes(S.engine);
+  q = S.quotes[d.pair || S.pair];
+  spec = SPECS[d.pair || S.pair];
+  mid = (q.ask + q.bid) / 2;
+  type = orderTypeFor(side, d.a.p, q);
+  lots = riskLots(spec, d.a.p, d.b.p, S.balance, S.riskPct, mid);
+  order = { id: nextOrderId(), pair: d.pair || S.pair, side: side, lots: lots, entry: d.a.p, sl: d.b.p, tp: d.c.p, leverage: S.leverage, openedAt: S.engine.pairs[S.pair].forming.t, status: type === "market" ? "open" : "pending", type: type, tf: S.tf, rr: rrOf(d.a.p, d.b.p, d.c.p), drawId: d.id };
+  d.orderId = order.id;
+  S.positions.push(order);
+  journalEvent({ time: order.openedAt, event: type === "market" ? "fill" : "pending", pair: order.pair, tf: order.tf, side: order.side, entry: order.entry, sl: order.sl, tp: order.tp, lots: order.lots, rr: order.rr, result: type === "market" ? "open" : "pending", reason: type, id: order.id });
+  lastPosSig = "";
+}
+function syncOrderFromDrawing(d) {
+  var p = d && d.orderId ? findOrder(d.orderId) : null, q, mid;
+  if (!p || !d.b || !d.c) return;
+  if (p.status === "pending") {
+    p.entry = d.a.p; p.sl = d.b.p; p.tp = d.c.p;
+    q = allQuotes(S.engine)[p.pair];
+    p.type = orderTypeFor(p.side, p.entry, q);
+    mid = (q.ask + q.bid) / 2;
+    p.lots = riskLots(SPECS[p.pair], p.entry, p.sl, S.balance, S.riskPct, mid);
+    p.rr = rrOf(p.entry, p.sl, p.tp);
+    if (p.type === "market") fillPending(p, q, "market");
+  } else {
+    d.a.p = p.entry;
+    p.sl = d.b.p; p.tp = d.c.p;
+    p.rr = rrOf(p.entry, p.sl, p.tp);
+  }
+  lastPosSig = "";
+  renderUI();
+}
+function fillPending(p, q, reason) {
+  var fill, used, floating, free, required, mid, spec, d;
+  if (!p || p.status !== "pending") return false;
+  spec = SPECS[p.pair];
+  mid = (q.ask + q.bid) / 2;
+  if (p.side === "buy") fill = p.type === "limit" ? Math.min(q.ask, p.entry) : (p.type === "market" ? q.ask : Math.max(q.ask, p.entry));
+  else fill = p.type === "limit" ? Math.max(q.bid, p.entry) : (p.type === "market" ? q.bid : Math.min(q.bid, p.entry));
+  used = usedMarginOf(S.positions, S.leverage);
+  floating = floatingOf(S.positions, allQuotes(S.engine));
+  free = S.balance + floating - used;
+  required = notionalUsd(spec, p.lots, mid) / (p.leverage || S.leverage);
+  if (free < required) { setNotice("Pending " + p.side + " order cancelled: not enough free margin to fill."); cancelOrder(p.id, "no-margin"); return false; }
+  p.entry = fill;
+  p.status = "open";
+  p.openedAt = S.engine.pairs[p.pair].forming.t;
+  p.rr = rrOf(p.entry, p.sl, p.tp);
+  d = findDrawingByOrder(p.id);
+  if (d) d.a.p = p.entry;
+  journalEvent({ time: p.openedAt, event: "fill", pair: p.pair, tf: p.tf, side: p.side, entry: p.entry, sl: p.sl, tp: p.tp, lots: p.lots, rr: p.rr, result: "open", reason: reason || p.type, id: p.id });
+  lastPosSig = "";
+  return true;
+}
+function pendingShouldFill(p, q) {
+  var eps;
+  if (!p || p.status !== "pending" || !q) return false;
+  eps = SPECS[p.pair].pip * 0.25;
+  if (p.type === "market") return true;
+  if (p.side === "buy") {
+    if (p.type === "limit") return q.ask <= p.entry + eps;
+    if (p.type === "stop") return q.ask >= p.entry - eps;
+  } else {
+    if (p.type === "limit") return q.bid >= p.entry - eps;
+    if (p.type === "stop") return q.bid <= p.entry + eps;
+  }
+  return false;
+}
+function applyPendingFills() {
+  var qmap = allQuotes(S.engine), i, p, list;
+  S.quotes = qmap;
+  list = S.positions.slice();
+  for (i = 0; i < list.length; i++) {
+    p = list[i];
+    if (pendingShouldFill(p, qmap[p.pair])) fillPending(p, qmap[p.pair], p.type);
+  }
+}
+function cancelOrder(id, reason) {
+  var p = findOrder(id), nowT;
+  if (!p) return;
+  if (p.status !== "pending") { closeOne(id); return; }
+  nowT = S.engine.pairs[p.pair].forming.t;
+  journalEvent({ time: nowT, event: "cancel", pair: p.pair, tf: p.tf, side: p.side, entry: p.entry, sl: p.sl, tp: p.tp, lots: p.lots, rr: p.rr, result: "cancelled", reason: reason || "cancel", id: p.id });
+  S.positions = S.positions.filter(function (x) { return x.id !== id; });
+  dropOrderDrawing(id);
+  lastPosSig = "";
+  setNotice(null); renderUI(); scheduleDraw(); persist(); updateNavButtons();
 }
 
 function openTrade(side) {
@@ -2694,7 +3115,9 @@ function openTrade(side) {
   var required = lotVal !== null ? notionalUsd(spec, lotVal, (q.ask + q.bid) / 2) / S.leverage : 0;
   if (lotVal === null || free < required) { setNotice("Not enough free margin for that lot size, or the lot size is outside 0.01–10."); return; }
   var entry = side === "buy" ? q.ask : q.bid, slDist = parsePips(S.slPips), tpDist = parsePips(S.tpPips), dir = side === "buy" ? 1 : -1;
-  S.positions.push({ id: String(S.nextId++), pair: S.pair, side: side, lots: lotVal, entry: entry, sl: slDist === null ? null : entry - dir * slDist * spec.pip, tp: tpDist === null ? null : entry + dir * tpDist * spec.pip, leverage: S.leverage, openedAt: S.engine.pairs[S.pair].forming.t });
+  var openedAt = S.engine.pairs[S.pair].forming.t, sl = slDist === null ? null : entry - dir * slDist * spec.pip, tp = tpDist === null ? null : entry + dir * tpDist * spec.pip, oid = String(S.nextId++);
+  S.positions.push({ id: oid, pair: S.pair, side: side, lots: lotVal, entry: entry, sl: sl, tp: tp, leverage: S.leverage, openedAt: openedAt, status: "open", type: "market", tf: S.tf, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null });
+  journalEvent({ time: openedAt, event: "fill", pair: S.pair, tf: S.tf, side: side, entry: entry, sl: sl, tp: tp, lots: lotVal, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null, result: "open", reason: "market", id: oid });
   setNotice(null); renderUI(); persist();
 }
 
@@ -2702,6 +3125,7 @@ function closeOne(id) {
   var qmap = allQuotes(S.engine), p = null, i;
   for (i = 0; i < S.positions.length; i++) if (S.positions[i].id === id) p = S.positions[i];
   if (!p) return;
+  if (p.status === "pending") { cancelOrder(id); return; }
   var res = closeMany([{ id: id, reason: "manual", exit: markPrice(p.side, qmap[p.pair]) }], S.positions, S.balance, S.history, qmap);
   S.positions = res.positions; S.balance = res.balance; S.history = res.history;
   renderUI(); drawChart(); persist();
@@ -2709,7 +3133,7 @@ function closeOne(id) {
 
 function resetAccount() {
   var raw = Number(S.startDraft), nextStart = Math.round(raw * 100) / 100;
-  S.startBalance = nextStart; S.startDraft = String(nextStart); S.positions = []; S.history = []; S.balance = nextStart;
+  S.startBalance = nextStart; S.startDraft = String(nextStart); S.positions = []; S.history = []; S.journal = []; S.balance = nextStart;
   var inp = document.getElementById("inp-start");
   if (inp) inp.value = S.startDraft;
   lastPosSig = ""; lastHistSig = "";
@@ -2780,14 +3204,14 @@ function selectedFib() {
   var d = selectedDrawing();
   return d && isFibKind(d.kind) ? d : null;
 }
-function setTool(id) {
+function setTool(id, opts) {
   var g = groupOfTool(id);
   S.tool = id;
   if (g) {
     if (!S.lastTools) S.lastTools = defaultLastTools();
     S.lastTools[g] = id;
   }
-  closeFlyouts();
+  if (opts && opts.closeFlyouts) closeFlyouts();
   renderToolbar();
   persist();
 }
@@ -2797,6 +3221,20 @@ function closeFlyouts() {
   box.querySelectorAll(".tv-flyout.open").forEach(function (el) { el.classList.remove("open"); });
   var conf = document.getElementById("del-confirm");
   if (conf) conf.classList.remove("open");
+}
+function openFlyouts() {
+  var box = document.getElementById("tv-toolbar"), ids = [];
+  if (!box) return ids;
+  box.querySelectorAll(".tv-flyout.open").forEach(function (el) { ids.push(el.id); });
+  return ids;
+}
+function restoreFlyouts(ids) {
+  var i, el;
+  if (!ids) return;
+  for (i = 0; i < ids.length; i++) {
+    el = document.getElementById(ids[i]);
+    if (el) el.classList.add("open");
+  }
 }
 function applyToolbarPos() {
   var el = document.getElementById("tv-toolbar"), tb;
@@ -2834,8 +3272,9 @@ function resetToolbar() {
 }
 function renderToolbar() {
   var body = document.getElementById("tv-body"), actions = document.getElementById("tv-actions"), anchors = document.getElementById("tool-anchors");
-  var html = "", ahtml = "", i, g, last, meta, only;
+  var html = "", ahtml = "", i, g, last, meta, only, openIds;
   if (!body || !S) return;
+  openIds = openFlyouts();
   applyToolbarPos();
   for (i = 0; i < TOOL_GROUPS.length; i++) {
     g = TOOL_GROUPS[i];
@@ -2863,6 +3302,7 @@ function renderToolbar() {
   if (anchors) anchors.innerHTML = ahtml;
   if (actions) {
     actions.innerHTML =
+      "<button type='button' class='tv-icon" + (S.stayInTool !== false ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
       "<button type='button' class='tv-icon" + (S.hideDrawings ? " active" : "") + "' id='btn-hide-all' title='Hide all drawings'>" + iconSvg("hide") + "</button>" +
@@ -2871,6 +3311,7 @@ function renderToolbar() {
       "<button type='button' class='tv-icon' id='tb-orient' title='Toggle horizontal or vertical'>" + iconSvg("orient") + "</button>" +
       "<button type='button' class='tv-icon' id='tb-reset' title='Reset toolbar position'>" + iconSvg("reset") + "</button>";
   }
+  restoreFlyouts(openIds);
   var colBtn = document.getElementById("tb-collapse");
   if (colBtn) colBtn.innerHTML = iconSvg("collapse");
 }
@@ -2881,25 +3322,60 @@ function drawingAnchor(d, layout) {
   for (i = 0; i < pts.length; i++) { x += pts[i].x; y += pts[i].y; }
   return { x: x / pts.length, y: Math.min.apply(null, pts.map(function (p) { return p.y; })) };
 }
-function updateContextBar() {
-  var bar = document.getElementById("ctx-bar"), d = selectedDrawing(), layout = S && S.layout, sty, html, box, pos, maxX, maxY;
-  if (!bar) return;
-  if (!d || !layout || S.hideDrawings) { bar.classList.remove("show"); return; }
-  sty = styleOf(d);
-  html = "<input type='color' id='ctx-color' title='Color' value='" + sty.color + "'>" +
-    "<select id='ctx-width' title='Line width'>" + [1,2,3,4].map(function (n) { return "<option value='" + n + "'" + (sty.lineWidth === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select>" +
-    "<select id='ctx-style' title='Line style'><option value='solid'" + (sty.lineStyle === "solid" ? " selected" : "") + ">Solid</option><option value='dashed'" + (sty.lineStyle === "dashed" ? " selected" : "") + ">Dash</option><option value='dotted'" + (sty.lineStyle === "dotted" ? " selected" : "") + ">Dot</option></select>" +
-    "<button type='button' id='ctx-settings' title='Settings'>" + iconSvg("cog") + "</button>" +
-    "<button type='button' id='ctx-lock' class='" + (d.locked || S.lockAll ? "active" : "") + "' title='Lock'>" + iconSvg("lock") + "</button>" +
-    "<button type='button' id='ctx-delete' class='danger' title='Delete'>" + iconSvg("trash") + "</button>";
-  bar.innerHTML = html;
-  bar.classList.add("show");
-  pos = drawingAnchor(d, layout);
-  box = document.getElementById("chart-box");
+function contextBarBusy() {
+  var bar = document.getElementById("ctx-bar"), ae = document.activeElement;
+  return !!(bar && ae && bar.contains(ae));
+}
+function positionContextBar(bar, d, layout) {
+  var pos = drawingAnchor(d, layout), box = document.getElementById("chart-box"), maxX, maxY;
   maxX = Math.max(0, (box ? box.clientWidth : layout.w) - bar.offsetWidth - 4);
   maxY = Math.max(0, (box ? box.clientHeight : layout.h) - bar.offsetHeight - 4);
   bar.style.left = Math.max(4, Math.min(maxX, pos.x - bar.offsetWidth / 2)) + "px";
   bar.style.top = Math.max(4, Math.min(maxY, pos.y - bar.offsetHeight - 10)) + "px";
+}
+function syncContextBar(d) {
+  var sty = styleOf(d), color = document.getElementById("ctx-color"), width = document.getElementById("ctx-width");
+  var style = document.getElementById("ctx-style"), lock = document.getElementById("ctx-lock"), ae = document.activeElement;
+  if (color && ae !== color && color.value !== sty.color) color.value = sty.color;
+  if (width && ae !== width && width.value !== String(sty.lineWidth)) width.value = String(sty.lineWidth);
+  if (style && ae !== style && style.value !== sty.lineStyle) style.value = sty.lineStyle;
+  if (lock) lock.classList.toggle("active", !!(d.locked || S.lockAll));
+}
+function updateContextBar(force) {
+  var bar = document.getElementById("ctx-bar"), d = selectedDrawing(), layout = S && S.layout, sty, html, busy, same;
+  if (!bar) return;
+  if (!d || !layout || S.hideDrawings) {
+    bar.classList.remove("show");
+    if (bar.innerHTML) bar.innerHTML = "";
+    S._ctxId = null;
+    return;
+  }
+  busy = contextBarBusy();
+  var ctxSig = d.id + ":" + (d.orderId && findOrder(d.orderId) ? (findOrder(d.orderId).status || "open") : "draw");
+  same = S._ctxId === ctxSig && bar.classList.contains("show") && document.getElementById("ctx-color");
+  if (!same || (force && !busy)) {
+    sty = styleOf(d);
+    html = "<input type='color' id='ctx-color' title='Color' value='" + sty.color + "'>" +
+      "<select id='ctx-width' title='Line width'>" + [1,2,3,4].map(function (n) { return "<option value='" + n + "'" + (sty.lineWidth === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select>" +
+      "<select id='ctx-style' title='Line style'><option value='solid'" + (sty.lineStyle === "solid" ? " selected" : "") + ">Solid</option><option value='dashed'" + (sty.lineStyle === "dashed" ? " selected" : "") + ">Dash</option><option value='dotted'" + (sty.lineStyle === "dotted" ? " selected" : "") + ">Dot</option></select>" +
+      "<button type='button' id='ctx-settings' title='Settings'>" + iconSvg("cog") + "</button>" +
+      "<button type='button' id='ctx-lock' class='" + (d.locked || S.lockAll ? "active" : "") + "' title='Lock'>" + iconSvg("lock") + "</button>" +
+      (function () {
+        var ord = d.orderId ? findOrder(d.orderId) : null;
+        var extra = "";
+        if (ord && ord.status === "pending") extra += "<button type='button' id='ctx-cancel' title='Cancel pending order'>Cancel</button>";
+        if (ord && ord.status !== "pending") extra += "<button type='button' id='ctx-close' title='Close trade'>Close</button>";
+        return extra;
+      })() +
+      "<button type='button' id='ctx-delete' class='danger' title='Delete'>" + iconSvg("trash") + "</button>";
+    bar.innerHTML = html;
+    bar.classList.add("show");
+    S._ctxId = ctxSig;
+  } else {
+    bar.classList.add("show");
+    if (!busy) syncContextBar(d);
+  }
+  positionContextBar(bar, d, layout);
 }
 function patchDrawing(id, fn) {
   S.drawings = S.drawings.map(function (d) { return d.id === id ? fn(d) : d; });
@@ -2917,7 +3393,6 @@ function applyContextStyle() {
   patchDrawing(d.id, function (x) { x = Object.assign({}, x); x.style = next; x.locked = !!x.locked; return x; });
   persist();
   scheduleDraw();
-  updateContextBar();
 }
 function closeFibPanel() {
   var panel = document.getElementById("fib-panel");
@@ -3086,6 +3561,10 @@ function startSession(engine, saved) {
     toolbar: cloneToolbar(saved && saved.toolbar),
     lastTools: Object.assign(defaultLastTools(), (saved && saved.lastTools) || {}),
     hideDrawings: !!(saved && saved.hideDrawings),
+    stayInTool: !saved || saved.stayInTool !== false,
+    riskPct: saved && saved.riskPct != null && saved.riskPct !== "" ? String(saved.riskPct) : "1",
+    journal: saved && Array.isArray(saved.journal) ? saved.journal : [],
+    nextOrderId: (saved && saved.nextOrderId) || 1,
     lockAll: !!(saved && saved.lockAll),
     dockOpen: !!(saved && saved.dockOpen),
     rightPadFrac: padFrac0,
