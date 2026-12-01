@@ -298,6 +298,18 @@ function createEngine(seed) {
   for (i = 0; i < PAIR_IDS.length; i++) { id = PAIR_IDS[i]; pairs[id] = createPairEngine(seed, SPECS[id], startDayMs, intradayStart, END_MS); }
   return { seed: seed, startMs: startDayMs, pairs: pairs };
 }
+function resumeEngine(engine, sim) {
+  if (!sim || !isFinite(sim.t)) return;
+  var targetT = sim.t, targetTicks = sim.ticksInBar || 0, guard = 0, max = 400000, pe, i;
+  pe = engine.pairs[PAIR_IDS[0]];
+  if (pe.forming.t > targetT) return;
+  while (guard++ < max) {
+    pe = engine.pairs[PAIR_IDS[0]];
+    if (pe.forming.t > targetT) break;
+    if (pe.forming.t === targetT && pe.ticksInBar >= targetTicks) break;
+    for (i = 0; i < PAIR_IDS.length; i++) stepTick(engine.pairs[PAIR_IDS[i]], SPECS[PAIR_IDS[i]]);
+  }
+}
 function stepTick(pe, spec) {
   var prev = pe.forming.c, tickSig = pe.sigma / Math.sqrt(TICKS_PER_BAR), ret = randn(pe.rng) * tickSig;
   var px = Math.max(pe.forming.c * Math.exp(ret), spec.pip * 2);
@@ -670,11 +682,13 @@ var S = null;
 
 function persist() {
   if (!S) return;
+  var pe0 = S.engine.pairs[PAIR_IDS[0]];
   saveSaved({
     v: 3, seed: S.engine.seed, startBalance: S.startBalance, balance: S.balance, leverage: S.leverage,
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
     showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, magnet: S.magnet, favorites: S.favorites.slice(),
-    nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing
+    nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing,
+    sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar }
   });
 }
 
@@ -1299,6 +1313,7 @@ function boot() {
   var saved = loadSaved();
   var seed = saved && saved.seed ? saved.seed : Math.floor(Math.random() * 900000) + 100000;
   var engine = createEngine(seed);
+  if (saved && saved.sim) resumeEngine(engine, saved.sim);
   S = {
     engine: engine, quotes: allQuotes(engine),
     pair: saved && SPECS[saved.pair] ? saved.pair : "EURUSD",
