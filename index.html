@@ -61,7 +61,7 @@
   .chart-box { position: relative; flex: 1 1 0; min-width: 0; width: 100%; height: min(640px, 70vh); min-height: 320px; touch-action: none; overscroll-behavior: contain; }
   .chart-box.rsi-on { height: min(760px, 80vh); min-height: 400px; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; overscroll-behavior: contain; }
-  .zoom-btns { position: absolute; right: 60px; bottom: 36px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+  .zoom-btns { position: absolute; right: 72px; bottom: 44px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
   .zoom-btns button { width: 44px; min-height: 32px; padding: 0; }
   .note-input { position: absolute; font: 14px system-ui, sans-serif; color: #111; background: #fff; border: 1px solid #000; border-radius: 4px; padding: 4px 8px; width: 180px; max-width: 70%; z-index: 3; }
   .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 12px; }
@@ -111,7 +111,7 @@
     .chart-box { height: min(72vh, calc(100dvh - 180px)); min-height: 340px; }
     .chart-box.rsi-on { height: min(80vh, calc(100dvh - 140px)); }
     .workspace { border-radius: 0; border-left: 0; border-right: 0; }
-    .zoom-btns { right: 50px; bottom: 30px; }
+    .zoom-btns { right: 86px; bottom: 48px; }
     .zoom-btns button { width: 48px; min-height: 44px; font-size: 16px; }
     .fold-btn { padding: 8px 0; }
     .fold.closed .fold-body { display: none; }
@@ -220,6 +220,14 @@
     section { margin: 0 0 8px; padding: 8px 10px; }
     #chart-sec { padding: 4px 0 0; }
   }
+  #action-confirm {
+    display: none; position: fixed; z-index: 30; left: 50%; top: 20%; transform: translateX(-50%);
+    width: min(420px, calc(100vw - 24px)); background: #fff; color: #111; border: 1px solid #111;
+    border-radius: 10px; padding: 14px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+  }
+  #action-confirm.open, #action-confirm.open[hidden] { display: block !important; }
+  #action-confirm p { margin: 0 0 12px; color: #111; }
+  #action-confirm .row { margin: 0; }
 </style>
 </head>
 <body>
@@ -333,6 +341,15 @@
     <div class="fib-opts" id="fib-opts"></div>
   </div>
 </div>
+<div id="action-confirm" hidden>
+  <div role="dialog" aria-labelledby="action-confirm-msg">
+    <p id="action-confirm-msg"></p>
+    <div class="row">
+      <button type="button" class="danger" id="btn-action-ok">Confirm</button>
+      <button type="button" id="btn-action-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 <script>
 (function () {
 "use strict";
@@ -420,8 +437,15 @@ function makeRng(seed) {
   var s = (seed >>> 0) || 1;
   return {
     next: function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; },
-    state: function () { return s; }
+    state: function () { return s; },
+    setState: function (v) { s = (v >>> 0) || 1; }
   };
+}
+var REVERT_HALF_LIFE_DAYS = 90;
+function revertKFor(periodsPerDay) { return Math.log(2) / (REVERT_HALF_LIFE_DAYS * periodsPerDay); }
+function revertPull(price, anchor, k) {
+  if (!(price > 0) || !(anchor > 0) || !k) return 0;
+  return k * Math.log(anchor / price);
 }
 function pairSeed(seed, id) {
   var h = seed >>> 0, i;
@@ -442,7 +466,7 @@ function garchFor(annualVol, periodsPerYear) {
   return { omega: v * (1 - alpha - beta), alpha: alpha, beta: beta, sigma0: Math.sqrt(Math.max(v, 1e-16)) };
 }
 function nextBar(pe, spec, open, t) {
-  var z = randn(pe.rng), sig = pe.sigma, ret = z * sig;
+  var z = randn(pe.rng), sig = pe.sigma, ret = z * sig + revertPull(open, spec.start, pe.revertK);
   var close = Math.max(open * Math.exp(ret), spec.pip);
   var range = open * sig * 1.7;
   var high = Math.max(open, close) + range * (0.15 + pe.rng.next());
@@ -496,10 +520,10 @@ function synthesizeSeconds(bars) {
 }
 function createPairEngine(seed, spec, startDayMs, intradayStart, endMs) {
   var dayG = garchFor(spec.annualVol, 365), minG = garchFor(spec.annualVol, MINUTES_PER_YEAR);
-  var pe = { sigma: dayG.sigma0, omega: dayG.omega, alpha: dayG.alpha, beta: dayG.beta, days: [], minutes: [], seconds: [], forming: { t: intradayStart, o: spec.start, h: spec.start, l: spec.start, c: spec.start }, ticksInBar: 0, rng: makeRng(pairSeed(seed, spec.id)) };
+  var pe = { sigma: dayG.sigma0, omega: dayG.omega, alpha: dayG.alpha, beta: dayG.beta, revertK: revertKFor(1), days: [], minutes: [], seconds: [], forming: { t: intradayStart, o: spec.start, h: spec.start, l: spec.start, c: spec.start }, ticksInBar: 0, rng: makeRng(pairSeed(seed, spec.id)) };
   var open = spec.start, t, bar, minutes = [], firstDay, last;
   for (t = startDayMs; t < intradayStart; t += DAY_MS) { bar = nextBar(pe, spec, open, t); pe.days.push(bar); open = bar.c; }
-  pe.sigma = minG.sigma0; pe.omega = minG.omega; pe.alpha = minG.alpha; pe.beta = minG.beta;
+  pe.sigma = minG.sigma0; pe.omega = minG.omega; pe.alpha = minG.alpha; pe.beta = minG.beta; pe.revertK = revertKFor(1440);
   for (t = intradayStart; t < endMs; t += 60000) { bar = nextBar(pe, spec, open, t); minutes.push(bar); open = bar.c; }
   pe.minutes = minutes;
   if (minutes.length > 0) {
@@ -530,8 +554,164 @@ function resumeEngine(engine, sim) {
     for (i = 0; i < PAIR_IDS.length; i++) stepTick(engine.pairs[PAIR_IDS[i]], SPECS[PAIR_IDS[i]]);
   }
 }
+function zigZag(n) { n = n | 0; return ((n << 1) ^ (n >> 31)) >>> 0; }
+function unZigZag(u) { u = u >>> 0; return (u >>> 1) ^ -(u & 1); }
+function pushVarint(out, u) {
+  u = u >>> 0;
+  while (u >= 0x80) { out.push((u & 0x7f) | 0x80); u >>>= 7; }
+  out.push(u);
+}
+function readVarint(bytes, cur) {
+  var u = 0, shift = 0, b;
+  while (cur.i < bytes.length) {
+    b = bytes[cur.i++];
+    u |= (b & 0x7f) << shift;
+    if ((b & 0x80) === 0) break;
+    shift += 7;
+  }
+  return u >>> 0;
+}
+function bytesToB64(bytes) {
+  var CHUNK = 0x8000, s = "", i;
+  for (i = 0; i < bytes.length; i += CHUNK) s += String.fromCharCode.apply(null, bytes.slice(i, i + CHUNK));
+  return btoa(s);
+}
+function b64ToBytes(str) {
+  var bin = atob(str || ""), out = [], i;
+  for (i = 0; i < bin.length; i++) out.push(bin.charCodeAt(i) & 255);
+  return out;
+}
+function packBars(bars, pip) {
+  var out = [], i, b, prevT = 0, prevC = 0, o, h, l, c;
+  if (!bars || !bars.length) return "";
+  pushVarint(out, bars.length);
+  pushVarint(out, Math.max(0, Math.round(bars[0].t / 1000)));
+  for (i = 0; i < bars.length; i++) {
+    b = bars[i];
+    o = Math.round(b.o / pip); h = Math.round(b.h / pip); l = Math.round(b.l / pip); c = Math.round(b.c / pip);
+    pushVarint(out, zigZag(i === 0 ? 0 : Math.round((b.t - prevT) / 1000)));
+    pushVarint(out, zigZag(o - prevC));
+    pushVarint(out, zigZag(h - o));
+    pushVarint(out, zigZag(l - o));
+    pushVarint(out, zigZag(c - o));
+    prevT = b.t; prevC = c;
+  }
+  return bytesToB64(out);
+}
+function unpackBars(blob, pip) {
+  if (!blob) return [];
+  var bytes = b64ToBytes(blob), cur = { i: 0 }, n, t0, i, dt, o, h, l, c, prevC = 0, t, out = [];
+  n = readVarint(bytes, cur);
+  t0 = readVarint(bytes, cur) * 1000;
+  t = t0;
+  for (i = 0; i < n && cur.i < bytes.length; i++) {
+    dt = unZigZag(readVarint(bytes, cur));
+    if (i === 0) t = t0;
+    else t = t + dt * 1000;
+    o = prevC + unZigZag(readVarint(bytes, cur));
+    h = o + unZigZag(readVarint(bytes, cur));
+    l = o + unZigZag(readVarint(bytes, cur));
+    c = o + unZigZag(readVarint(bytes, cur));
+    out.push({ t: t, o: o * pip, h: h * pip, l: l * pip, c: c * pip });
+    prevC = c;
+  }
+  if (out.length !== n) return [];
+  return out;
+}
+function snapshotEngine(engine) {
+  var out = { v: 1, seed: engine.seed, startMs: engine.startMs, pairs: {} }, i, id, pe, spec;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; pe = engine.pairs[id]; spec = SPECS[id];
+    out.pairs[id] = {
+      rng: pe.rng.state(),
+      sigma: pe.sigma, omega: pe.omega, alpha: pe.alpha, beta: pe.beta,
+      revertK: pe.revertK,
+      ticksInBar: pe.ticksInBar,
+      forming: { t: pe.forming.t, o: pe.forming.o, h: pe.forming.h, l: pe.forming.l, c: pe.forming.c },
+      days: packBars(pe.days, spec.pip),
+      minutes: packBars(pe.minutes, spec.pip)
+    };
+  }
+  return out;
+}
+function asU8(bytes) {
+  return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+}
+function gzipToB64(bytes) {
+  var cs = new CompressionStream("gzip");
+  var stream = new Blob([asU8(bytes)]).stream().pipeThrough(cs);
+  return new Response(stream).arrayBuffer().then(function (buf) {
+    return bytesToB64(Array.prototype.slice.call(new Uint8Array(buf)));
+  });
+}
+function gunzipB64(b64) {
+  var ds = new DecompressionStream("gzip");
+  var stream = new Blob([new Uint8Array(b64ToBytes(b64))]).stream().pipeThrough(ds);
+  return new Response(stream).arrayBuffer().then(function (buf) {
+    return Array.prototype.slice.call(new Uint8Array(buf));
+  });
+}
+function snapshotEngineAsync(engine) {
+  if (typeof CompressionStream === "undefined") return Promise.resolve(null);
+  var base = snapshotEngine(engine), i, id, jobs = [];
+  base.v = 2; base.z = 1;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i];
+    jobs.push((function (pairId) {
+      var p = base.pairs[pairId];
+      return Promise.all([gzipToB64(b64ToBytes(p.days)), gzipToB64(b64ToBytes(p.minutes))]).then(function (parts) {
+        p.days = parts[0]; p.minutes = parts[1];
+      });
+    })(id));
+  }
+  return Promise.all(jobs).then(function () { return base; });
+}
+function pairFromSnap(snap, id, days, minutes) {
+  var s = snap.pairs[id], spec = SPECS[id], rng, pe;
+  if (!s) return null;
+  rng = makeRng(pairSeed(snap.seed, id));
+  if (typeof s.rng === "number") rng.setState(s.rng);
+  pe = {
+    sigma: s.sigma, omega: s.omega, alpha: s.alpha, beta: s.beta,
+    revertK: s.revertK != null ? s.revertK : revertKFor(1440),
+    days: unpackBars(days, spec.pip),
+    minutes: unpackBars(minutes, spec.pip),
+    forming: { t: s.forming.t, o: s.forming.o, h: s.forming.h, l: s.forming.l, c: s.forming.c },
+    ticksInBar: s.ticksInBar || 0,
+    rng: rng
+  };
+  if (!pe.days.length || !pe.minutes.length || !isFinite(pe.forming.t)) return null;
+  pe.seconds = synthesizeSeconds(pe.minutes.concat([pe.forming]));
+  return pe;
+}
+function restoreEngine(snap) {
+  var engine = { seed: snap.seed, startMs: snap.startMs, pairs: {} }, i, id, pe;
+  if (!snap || !snap.pairs || snap.z) return null;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i];
+    pe = pairFromSnap(snap, id, snap.pairs[id].days, snap.pairs[id].minutes);
+    if (!pe) return null;
+    engine.pairs[id] = pe;
+  }
+  return engine;
+}
+function restoreEngineAsync(snap) {
+  if (!snap) return Promise.resolve(null);
+  if (!snap.z) return Promise.resolve(restoreEngine(snap));
+  if (typeof DecompressionStream === "undefined") return Promise.resolve(null);
+  var engine = { seed: snap.seed, startMs: snap.startMs, pairs: {} };
+  return Promise.all(PAIR_IDS.map(function (id) {
+    var p = snap.pairs[id];
+    return Promise.all([gunzipB64(p.days), gunzipB64(p.minutes)]).then(function (parts) {
+      var pe = pairFromSnap(snap, id, bytesToB64(parts[0]), bytesToB64(parts[1]));
+      if (!pe) throw new Error("bad pair " + id);
+      engine.pairs[id] = pe;
+    });
+  })).then(function () { return engine; }).catch(function () { return null; });
+}
 function stepTick(pe, spec) {
-  var prev = pe.forming.c, tickSig = pe.sigma / Math.sqrt(TICKS_PER_BAR), ret = randn(pe.rng) * tickSig;
+  var prev = pe.forming.c, tickSig = pe.sigma / Math.sqrt(TICKS_PER_BAR);
+  var ret = randn(pe.rng) * tickSig + revertPull(prev, spec.start, (pe.revertK || revertKFor(1440)) / TICKS_PER_BAR);
   var px = Math.max(pe.forming.c * Math.exp(ret), spec.pip * 2);
   var secStart = pe.forming.t + pe.ticksInBar * SECS_PER_TICK * 1000;
   pe.forming.c = px; pe.forming.h = Math.max(pe.forming.h, px); pe.forming.l = Math.min(pe.forming.l, px);
@@ -593,8 +773,12 @@ function pnlUsd(spec, side, lots, entry, exit) {
 function markPrice(side, q) { return side === "buy" ? q.bid : q.ask; }
 function positionPnl(p, q) { return pnlUsd(SPECS[p.pair], p.side, p.lots, p.entry, markPrice(p.side, q)); }
 function usedMarginOf(positions, leverage) {
-  var sum = 0, i;
-  for (i = 0; i < positions.length; i++) sum += notionalUsd(SPECS[positions[i].pair], positions[i].lots, positions[i].entry) / leverage;
+  var sum = 0, i, p, lev;
+  for (i = 0; i < positions.length; i++) {
+    p = positions[i];
+    lev = p.leverage && p.leverage > 0 ? p.leverage : leverage;
+    sum += notionalUsd(SPECS[p.pair], p.lots, p.entry) / lev;
+  }
   return sum;
 }
 function floatingOf(positions, quotes) {
@@ -1129,7 +1313,8 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
 
 var S = null;
 
-function persist() {
+var snapBusy = false, snapDirty = false;
+function persistState(engineSnap) {
   if (!S) return;
   var pe0 = S.engine.pairs[PAIR_IDS[0]];
   saveSaved({
@@ -1143,7 +1328,30 @@ function persist() {
     lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
     hideDrawings: !!S.hideDrawings,
     lockAll: !!S.lockAll,
-    sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar }
+    sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar },
+    engineSnap: engineSnap || S._engineSnap || null
+  });
+}
+function queueEngineSnap() {
+  if (snapBusy) { snapDirty = true; return; }
+  if (typeof CompressionStream === "undefined" || !S) return;
+  snapBusy = true;
+  snapshotEngineAsync(S.engine).then(function (snap) {
+    snapBusy = false;
+    if (snap) S._engineSnap = snap;
+    if (S) persistState(S._engineSnap);
+    if (snapDirty) { snapDirty = false; queueEngineSnap(); }
+  }).catch(function () { snapBusy = false; });
+}
+function persist() {
+  persistState(S && S._engineSnap);
+  queueEngineSnap();
+}
+function persistAndWait() {
+  if (typeof CompressionStream === "undefined") { persist(); return Promise.resolve(); }
+  return snapshotEngineAsync(S.engine).then(function (snap) {
+    if (snap) S._engineSnap = snap;
+    persistState(S._engineSnap);
   });
 }
 
@@ -1191,7 +1399,7 @@ function setNotice(msg) {
 
 
 var RIGHT_PAD_FRAC = 0.18, MAX_FUTURE_FRAC = 0.5, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
-var drawPending = false, lastCanvasW = 0, lastCanvasH = 0, lastDpr = 0;
+var drawPending = false, lastCanvasW = 0, lastCanvasH = 0, lastDpr = 0, lastPosSig = "", lastHistSig = "", pendingAction = null;
 
 function isCompact() {
   var box = document.getElementById("chart-box");
@@ -1244,6 +1452,7 @@ function resetView() {
   S.follow = true;
   S.priceScale = { auto: true, minP: 0, maxP: 1 };
   S.autoRange = null;
+  S.forceFit = true;
 }
 function jumpToLatest() {
   var c = S.view && S.view.count ? S.view.count : defaultCount();
@@ -1256,6 +1465,7 @@ function jumpToLatest() {
 function setAutoScale() {
   S.priceScale = { auto: true, minP: 0, maxP: 1 };
   S.autoRange = null;
+  S.forceFit = true;
   updateNavButtons();
   scheduleDraw();
 }
@@ -1286,15 +1496,23 @@ function scheduleDraw() {
 }
 function applyAutoScale(rawMin, rawMax, force) {
   var pad = (rawMax - rawMin) * 0.12 || SPECS[S.pair].pip * 10;
-  var wantMin = rawMin - pad, wantMax = rawMax + pad;
+  var wantMin = rawMin - pad, wantMax = rawMax + pad, dmin, dmax, span, inner, wantSpan;
   if (force || !S.autoRange || !(S.autoRange.maxP > S.autoRange.minP)) {
     S.autoRange = { minP: wantMin, maxP: wantMax };
     return;
   }
-  var dmin = S.autoRange.minP, dmax = S.autoRange.maxP, span = dmax - dmin, inner = span * 0.05;
+  dmin = S.autoRange.minP; dmax = S.autoRange.maxP; span = dmax - dmin; inner = span * 0.05;
+  wantSpan = wantMax - wantMin;
+  if (span > wantSpan * 1.65) {
+    S.autoRange = { minP: wantMin, maxP: wantMax };
+    return;
+  }
   if (rawMin < dmin + inner) dmin = rawMin - pad;
   if (rawMax > dmax - inner) dmax = rawMax + pad;
   S.autoRange = { minP: dmin, maxP: dmax };
+}
+function refitAutoScale() {
+  if (S && S.priceScale && S.priceScale.auto) { S.autoRange = null; S.forceFit = true; }
 }
 
 function drawChart() {
@@ -1316,7 +1534,7 @@ function drawChart() {
   var series = seriesFor(S.engine, S.pair, S.tf);
   S.series = series;
   var rsiH = S.showRsi ? Math.min(112, Math.max(80, h * 0.22)) : 0;
-  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 44 : 54, padT = 26, padB = isCompact() ? 32 : 24, gap = S.showRsi ? 14 : 0;
+  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 52 : 56, padT = 26, padB = isCompact() ? 32 : 24, gap = S.showRsi ? 14 : 0;
   var plotW = Math.max(10, w - padL - padR), plotH = Math.max(10, h - padT - padB - rsiH - gap);
   var count = clampCount(S.view.count);
   S.view.count = count;
@@ -1352,7 +1570,8 @@ function drawChart() {
   var sma = smaAll.slice(skip), ema = emaAll.slice(skip), rsiVals = rsiAll.slice(skip);
   if (S.showSma) for (i = 0; i < sma.length; i++) if (sma[i] !== null) { if (sma[i] < minP) minP = sma[i]; if (sma[i] > maxP) maxP = sma[i]; }
   if (S.showEma) for (i = 0; i < ema.length; i++) if (ema[i] !== null) { if (ema[i] < minP) minP = ema[i]; if (ema[i] > maxP) maxP = ema[i]; }
-  applyAutoScale(minP, maxP, false);
+  applyAutoScale(minP, maxP, !!S.forceFit);
+  S.forceFit = false;
   if (S.priceScale.auto) { minP = S.autoRange.minP; maxP = S.autoRange.maxP; }
   else if (S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
   var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, padFrac: padBars / nSlots, vis: vis, startIndex: startIndex, visStart: visStart, seriesLen: seriesLen, lastT: lastT, barMs: barMs, rightGap: rightGap };
@@ -1491,6 +1710,7 @@ function zoomAt(clientX, factor) {
   var wasFollow = S.follow;
   applyRightGap(nextGap, nextCount, series.length);
   if (wasFollow) S.follow = true;
+  refitAutoScale();
   scheduleDraw();
 }
 
@@ -1536,24 +1756,38 @@ function renderUI() {
     : "Lot size must be between 0.01 and 10. Starting balance applies when you reset the account.";
 
   var posSec = document.getElementById("positions-sec");
+  var posSig = S.positions.map(function (p) { return p.id; }).join(",");
   if (S.positions.length) {
     posSec.className = "show";
-    var rows = S.positions.map(function (p) {
-      var ps = SPECS[p.pair], pnl = positionPnl(p, S.quotes[p.pair]), tone = pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "";
-      return "<tr><td>" + ps.label + "</td><td>" + (p.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + p.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, p.entry) + "</td><td class='num'>" + (p.sl !== null ? formatPrice(ps, p.sl) : "—") + " / " + (p.tp !== null ? formatPrice(ps, p.tp) : "—") + "</td><td class='num " + tone + "'>" + formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd) + "</td><td class='num'><button type='button' data-close='" + p.id + "'>Close</button></td></tr>";
-    }).join("");
-    document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + rows + "</tbody>";
-  } else posSec.className = "";
+    if (posSig !== lastPosSig) {
+      lastPosSig = posSig;
+      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
+        var ps = SPECS[p.pair], pnl = positionPnl(p, S.quotes[p.pair]), tone = pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "";
+        return "<tr data-pos='" + p.id + "'><td>" + ps.label + "</td><td>" + (p.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + p.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, p.entry) + "</td><td class='num'>" + (p.sl !== null ? formatPrice(ps, p.sl) : "—") + " / " + (p.tp !== null ? formatPrice(ps, p.tp) : "—") + "</td><td class='num " + tone + "' data-pnl='" + p.id + "'>" + formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd) + "</td><td class='num'><button type='button' data-close='" + p.id + "'>Close</button></td></tr>";
+      }).join("") + "</tbody>";
+    } else {
+      S.positions.forEach(function (p) {
+        var cell = document.querySelector("#positions-table [data-pnl='" + p.id + "']");
+        if (!cell) return;
+        var pnl = positionPnl(p, S.quotes[p.pair]), tone = pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "";
+        cell.className = "num " + tone;
+        cell.textContent = formatPips(pnl.pips) + " pips · " + formatUsdSigned(pnl.usd);
+      });
+    }
+  } else { posSec.className = ""; lastPosSig = ""; }
 
   var histSec = document.getElementById("history-sec");
+  var histSig = S.history.length ? (S.history[0].id + ":" + S.history.length) : "";
   if (S.history.length) {
     histSec.className = "show";
-    var hrows = S.history.map(function (t) {
-      var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
-      return "<tr><td>" + formatWhen(t.closedAt) + "</td><td>" + ps.label + "</td><td>" + (t.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + t.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, t.entry) + " → " + formatPrice(ps, t.exit) + "</td><td class='num " + tone + "'>" + formatPips(t.pips) + " pips · " + formatUsdSigned(t.usd) + "</td><td>" + REASON_LABEL[t.reason] + "</td></tr>";
-    }).join("");
-    document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + hrows + "</tbody>";
-  } else histSec.className = "";
+    if (histSig !== lastHistSig) {
+      lastHistSig = histSig;
+      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
+        var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
+        return "<tr><td>" + formatWhen(t.closedAt) + "</td><td>" + ps.label + "</td><td>" + (t.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + t.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, t.entry) + " → " + formatPrice(ps, t.exit) + "</td><td class='num " + tone + "'>" + formatPips(t.pips) + " pips · " + formatUsdSigned(t.usd) + "</td><td>" + REASON_LABEL[t.reason] + "</td></tr>";
+      }).join("") + "</tbody>";
+    }
+  } else { histSec.className = ""; lastHistSig = ""; }
 }
 
 function tickLoop(now) {
@@ -1622,12 +1856,7 @@ function bindOnce() {
   });
   document.getElementById("ctrl-row").addEventListener("click", function (e) {
     if (e.target.id === "btn-play") { S.playing = !S.playing; S.lastTick = 0; S.acc = 0; initControls(); }
-    if (e.target.id === "btn-seed") {
-      if (S.positions.length) flattenAll("flatten");
-      var seed = Math.floor(Math.random() * 900000) + 100000;
-      S.engine = createEngine(seed); S.quotes = allQuotes(S.engine); resetView();
-      setNotice(null); initControls(); drawChart(); renderUI(); persist();
-    }
+    if (e.target.id === "btn-seed") requestNewSeed();
     if (e.target.id === "btn-fav") {
       var ix = S.favorites.indexOf(S.tf);
       if (ix >= 0) { if (S.favorites.length > 1) S.favorites = S.favorites.filter(function (f) { return f !== S.tf; }); }
@@ -1654,11 +1883,20 @@ function bindOnce() {
   });
   document.getElementById("btn-buy").addEventListener("click", function () { openTrade("buy"); });
   document.getElementById("btn-sell").addEventListener("click", function () { openTrade("sell"); });
-  document.getElementById("btn-reset-acct").addEventListener("click", resetAccount);
-  document.getElementById("positions-sec").addEventListener("click", function (e) {
-    var id = e.target.getAttribute && e.target.getAttribute("data-close");
-    if (id) closeOne(id);
+  document.getElementById("btn-reset-acct").addEventListener("click", requestResetAccount);
+  document.getElementById("positions-sec").addEventListener("pointerdown", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-close]");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeOne(btn.getAttribute("data-close"));
   });
+  document.getElementById("btn-action-ok").addEventListener("click", function () {
+    var fn = pendingAction;
+    closeActionConfirm();
+    if (fn) fn();
+  });
+  document.getElementById("btn-action-cancel").addEventListener("click", closeActionConfirm);
   function onToolClick(e) {
     var t = e.target.closest("button") || e.target, tool, fly, grp, conf;
     if (!t) return;
@@ -1975,14 +2213,14 @@ function onPointerMove(e) {
     var nextStart = midSi - nextSlots / 2;
     var nextGap = (series.length - 1) - (nextStart + nextSlots - 1);
     applyRightGap(nextGap, nextCount, series.length);
-    p.box.style.cursor = "ew-resize"; updateNavButtons(); scheduleDraw(); return;
+    p.box.style.cursor = "ew-resize"; refitAutoScale(); updateNavButtons(); scheduleDraw(); return;
   }
   if (S.drag.mode === "pan") {
     var dxBars = (p.x - S.drag.startX) / (layout.slot || 1);
     series = S.series;
     var startGap = S.drag.startGap != null ? S.drag.startGap : currentRightGap();
     applyRightGap(startGap - dxBars, S.view.count, series.length);
-    updateNavButtons(); scheduleDraw(); return;
+    refitAutoScale(); updateNavButtons(); scheduleDraw(); return;
   }
   pt = snapTo(layout, p.x, p.y, S.magnet);
   if (S.drag.mode === "quick") { S.quick = { a: S.drag.a, b: pt }; scheduleDraw(); return; }
@@ -2098,7 +2336,7 @@ function openTrade(side) {
   var required = lotVal !== null ? notionalUsd(spec, lotVal, (q.ask + q.bid) / 2) / S.leverage : 0;
   if (lotVal === null || free < required) { setNotice("Not enough free margin for that lot size, or the lot size is outside 0.01–10."); return; }
   var entry = side === "buy" ? q.ask : q.bid, slDist = parsePips(S.slPips), tpDist = parsePips(S.tpPips), dir = side === "buy" ? 1 : -1;
-  S.positions.push({ id: String(S.nextId++), pair: S.pair, side: side, lots: lotVal, entry: entry, sl: slDist === null ? null : entry - dir * slDist * spec.pip, tp: tpDist === null ? null : entry + dir * tpDist * spec.pip, openedAt: S.engine.pairs[S.pair].forming.t });
+  S.positions.push({ id: String(S.nextId++), pair: S.pair, side: side, lots: lotVal, entry: entry, sl: slDist === null ? null : entry - dir * slDist * spec.pip, tp: tpDist === null ? null : entry + dir * tpDist * spec.pip, leverage: S.leverage, openedAt: S.engine.pairs[S.pair].forming.t });
   setNotice(null); renderUI(); persist();
 }
 
@@ -2112,10 +2350,41 @@ function closeOne(id) {
 }
 
 function resetAccount() {
-  var raw = Number(S.startDraft), nextStart = isFinite(raw) && raw >= 100 && raw <= 1000000 ? Math.round(raw * 100) / 100 : DEFAULT_BALANCE;
+  var raw = Number(S.startDraft), nextStart = Math.round(raw * 100) / 100;
   S.startBalance = nextStart; S.startDraft = String(nextStart); S.positions = []; S.history = []; S.balance = nextStart;
-  document.getElementById("inp-start").value = S.startDraft;
+  var inp = document.getElementById("inp-start");
+  if (inp) inp.value = S.startDraft;
+  lastPosSig = ""; lastHistSig = "";
   setNotice(null); renderUI(); persist();
+}
+function closeActionConfirm() {
+  var el = document.getElementById("action-confirm");
+  pendingAction = null;
+  if (el) { el.classList.remove("open"); el.hidden = true; }
+}
+function openActionConfirm(message, onOk) {
+  var el = document.getElementById("action-confirm"), msg = document.getElementById("action-confirm-msg");
+  pendingAction = onOk;
+  if (msg) msg.textContent = message;
+  if (el) { el.hidden = false; el.classList.add("open"); }
+}
+function requestResetAccount() {
+  var raw = Number(S.startDraft);
+  if (!(isFinite(raw) && raw >= 100 && raw <= 1000000)) {
+    setNotice("Starting balance must be between $100 and $1,000,000. The account was not reset.");
+    return;
+  }
+  openActionConfirm("Reset the account? This clears all open trades and history and restores the starting balance of " + formatUsd(Math.round(raw * 100) / 100) + ".", resetAccount);
+}
+function requestNewSeed() {
+  openActionConfirm("Start a new random seed? Open trades will be closed at market, and drawings from this seed will be cleared because their prices will no longer match.", function () {
+    if (S.positions.length) flattenAll("flatten");
+    S.drawings = []; S.selectedId = null; S.draft = null; closeFibPanel();
+    var seed = Math.floor(Math.random() * 900000) + 100000;
+    S.engine = createEngine(seed); S.quotes = allQuotes(S.engine); resetView();
+    lastPosSig = ""; lastHistSig = "";
+    setNotice(null); initControls(); drawChart(); renderUI(); persist();
+  });
 }
 
 function applyCompactChrome() {
@@ -2413,17 +2682,16 @@ function openFibPanel(id) {
 }
 function openDrawSettings(id) { openFibPanel(id); }
 
-function boot() {
-  var saved = loadSaved();
-  var seed = saved && saved.seed ? saved.seed : Math.floor(Math.random() * 900000) + 100000;
-  var engine = createEngine(seed);
-  if (saved && saved.sim) resumeEngine(engine, saved.sim);
+function startSession(engine, saved) {
   S = {
     engine: engine, quotes: allQuotes(engine),
     pair: saved && SPECS[saved.pair] ? saved.pair : "EURUSD",
     tf: saved && TF_VALUES.indexOf(saved.tf) >= 0 ? saved.tf : "15m",
     speed: saved && SPEED_MUL[saved.speed] ? saved.speed : "1x",
-    playing: true, showSma: false, showEma: false, showRsi: false,
+    playing: true,
+    showSma: !!(saved && saved.showSma),
+    showEma: !!(saved && saved.showEma),
+    showRsi: !!(saved && saved.showRsi),
     magnet: saved && typeof saved.magnet === "boolean" ? saved.magnet : true,
     favorites: saved && Array.isArray(saved.favorites) && saved.favorites.length ? saved.favorites.filter(function (f) { return TF_VALUES.indexOf(f) >= 0; }) : DEFAULT_FAVORITES.slice(),
     tool: "cursor", startBalance: saved && saved.startBalance ? saved.startBalance : DEFAULT_BALANCE,
@@ -2445,10 +2713,13 @@ function boot() {
     hideDrawings: !!(saved && saved.hideDrawings),
     lockAll: !!(saved && saved.lockAll),
     view: { count: defaultCount(), offset: 0, rightGap: defaultPadBars(defaultCount()) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
-    autoRange: { minP: 0, maxP: 1 }, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
+    autoRange: null, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
   };
+  if (saved && saved.engineSnap) S._engineSnap = saved.engineSnap;
   if (!S.favorites.length) S.favorites = DEFAULT_FAVORITES.slice();
+  S.positions.forEach(function (p) { if (!p.leverage || p.leverage <= 0) p.leverage = S.leverage; });
+  lastPosSig = ""; lastHistSig = "";
   applyCompactChrome();
   initControls();
   bindOnce();
@@ -2459,6 +2730,23 @@ function boot() {
   updateNavButtons();
   clampToolbar();
   S.raf = requestAnimationFrame(tickLoop);
+}
+
+function boot() {
+  var saved = loadSaved();
+  var seed = saved && saved.seed ? saved.seed : Math.floor(Math.random() * 900000) + 100000;
+  function go(engine) {
+    if (!engine) {
+      engine = createEngine(seed);
+      if (saved && saved.sim) resumeEngine(engine, saved.sim);
+    }
+    startSession(engine, saved);
+  }
+  if (saved && saved.engineSnap) {
+    restoreEngineAsync(saved.engineSnap).then(function (engine) { go(engine); });
+    return;
+  }
+  go(null);
 }
 
 boot();
