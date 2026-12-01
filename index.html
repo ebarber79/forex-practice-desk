@@ -342,6 +342,10 @@
   #top-overflow #ind-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
   #top-overflow label.toggle { font-size: 12px; min-height: 28px; padding: 0; }
   #top-overflow .quotes { font-size: 12px; margin: 0; gap: 8px; }
+  #top-overflow .gap-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 12px; color: var(--ink); }
+  #top-overflow .gap-presets .gap-label { margin-right: 4px; color: var(--muted); }
+  #top-overflow .gap-presets button { min-height: 28px; padding: 0 8px; font-size: 12px; }
+  #top-overflow .gap-presets button.active { background: var(--ink); color: #fff; }
   .sr-only {
     position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0,0,0,0); border: 0;
@@ -373,8 +377,11 @@
     min-height: 0 !important;
     max-height: none !important;
   }
-  .zoom-btns { right: 64px; bottom: 26px; }
-  .zoom-btns button { width: 32px; min-height: 28px; font-size: 13px; }
+  #chart-sec .zoom-btns {
+    right: 60px; bottom: 22px; left: auto; top: auto;
+    flex-direction: row; gap: 3px; z-index: 3;
+  }
+  #chart-sec .zoom-btns button { width: 28px; min-height: 22px; font-size: 12px; padding: 0; }
   #bottom-dock {
     flex: 0 0 32px;
     height: 32px;
@@ -454,8 +461,8 @@
     #top-bar button, #btn-more-top { min-height: 32px !important; font-size: 12px; }
     #bottom-dock, #bottom-dock, #dock-bar { flex-basis: 36px; height: 36px; max-height: 36px; }
     #btn-dock, #bottom-dock #btn-buy, #bottom-dock #btn-sell { min-height: 32px !important; }
-    .zoom-btns { right: 60px; bottom: 28px; }
-    .zoom-btns button { width: 32px; min-height: 32px; }
+    #chart-sec .zoom-btns { right: 56px; bottom: 24px; flex-direction: row; }
+    #chart-sec .zoom-btns button { width: 32px; min-height: 32px; }
     .page > h1, .page > p, .banner, #chart-sec > h2, #chart-caption { display: revert; }
     #ctrl-row, #ind-row, #quotes, #quick-trade, #btn-tools { margin-left: 0 !important; margin-right: 0 !important; }
   }
@@ -1276,11 +1283,7 @@ function finishDrawing(d) {
   return made;
 }
 function defaultToolbar() {
-  var box = document.getElementById("chart-box");
-  var w = (box && box.clientWidth) || window.innerWidth || 800;
-  var compact = w <= 700, padR = compact ? 52 : 56, tw = compact ? 46 : 44;
-  if (compact) return { x: 8, y: 4, orient: "vertical", collapsed: false };
-  return { x: Math.max(8, w - padR - tw - 8), y: 4, orient: "vertical", collapsed: false };
+  return { x: 8, y: 4, orient: "vertical", collapsed: false };
 }
 function cloneToolbar(src) {
   var d = defaultToolbar();
@@ -1579,6 +1582,7 @@ function persistState(engineSnap) {
     hideDrawings: !!S.hideDrawings,
     lockAll: !!S.lockAll,
     dockOpen: !!S.dockOpen,
+    rightPadFrac: currentPadFrac(),
     sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar },
     engineSnap: engineSnap || S._engineSnap || null
   });
@@ -1649,7 +1653,16 @@ function setNotice(msg) {
 }
 
 
-var RIGHT_PAD_FRAC = 0.18, MAX_FUTURE_FRAC = 0.5, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
+var DEFAULT_RIGHT_PAD_FRAC = 0.30, RIGHT_PAD_FRAC = 0.30, MAX_FUTURE_FRAC = 0.70, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
+var RIGHT_PAD_PRESETS = [0.15, 0.25, 0.30, 0.40, 0.50];
+function clampRightPadFrac(v) {
+  var n = Number(v);
+  if (!isFinite(n) || n <= 0) return DEFAULT_RIGHT_PAD_FRAC;
+  return Math.max(0.15, Math.min(0.50, n));
+}
+function currentPadFrac() {
+  return clampRightPadFrac(S && typeof S.rightPadFrac === "number" ? S.rightPadFrac : DEFAULT_RIGHT_PAD_FRAC);
+}
 var drawPending = false, lastCanvasW = 0, lastCanvasH = 0, lastDpr = 0, lastPosSig = "", lastHistSig = "", pendingAction = null;
 
 function isCompact() {
@@ -1657,34 +1670,38 @@ function isCompact() {
   var w = box && box.clientWidth ? box.clientWidth : window.innerWidth;
   return w < 540 || (window.matchMedia && window.matchMedia("(max-width: 700px)").matches);
 }
-function defaultPadBars(count) {
+function defaultPadBars(count, frac) {
+  var f = clampRightPadFrac(frac != null ? frac : currentPadFrac());
   count = Math.max(MIN_COUNT, count || 1);
-  return Math.max(4, Math.round(count * RIGHT_PAD_FRAC / (1 - RIGHT_PAD_FRAC)));
+  return Math.max(4, Math.round(count * f / (1 - f)));
 }
 var TARGET_SLOT_DESK = 14.5, TARGET_SLOT_MOB = 11.3;
-function defaultCount() {
+function defaultCount(frac) {
   var box = document.getElementById("chart-box");
   var w = (box && box.clientWidth) || window.innerWidth || 1400;
   var compact = w <= 700;
   var plotW = Math.max(10, w - (compact ? 56 : 64));
   var slot = compact ? TARGET_SLOT_MOB : TARGET_SLOT_DESK;
-  return clampCount(Math.round((plotW / slot) * (1 - RIGHT_PAD_FRAC)));
+  var f = clampRightPadFrac(frac != null ? frac : currentPadFrac());
+  return clampCount(Math.round((plotW / slot) * (1 - f)), f);
 }
 function plotWidthGuess() {
   var box = document.getElementById("chart-box");
   var w = box && box.clientWidth ? box.clientWidth : 800;
   return Math.max(40, w - (isCompact() ? 48 : 62));
 }
-function slotBounds() {
+function slotBounds(frac) {
+  var f = clampRightPadFrac(frac != null ? frac : currentPadFrac());
   var plotW = (S && S.layout && S.layout.plotW) ? S.layout.plotW : plotWidthGuess();
   var minSlots = Math.max(MIN_COUNT + 4, Math.ceil(plotW / MAX_SLOT));
   var maxSlots = Math.max(minSlots, Math.min(500, Math.floor(plotW / MIN_SLOT)));
-  var minC = Math.max(MIN_COUNT, Math.round(minSlots * (1 - RIGHT_PAD_FRAC)));
-  var maxC = Math.max(minC, Math.round(maxSlots * (1 - RIGHT_PAD_FRAC)));
-  return { minC: minC, maxC: maxC, pad: defaultPadBars(S && S.view ? S.view.count : (isCompact() ? 52 : 100)) };
+  var minC = Math.max(MIN_COUNT, Math.round(minSlots * (1 - f)));
+  var maxC = Math.max(minC, Math.round(maxSlots * (1 - f)));
+  var padCount = (S && S.view && S.view.count) ? S.view.count : MIN_COUNT;
+  return { minC: minC, maxC: maxC, pad: defaultPadBars(padCount, f) };
 }
-function clampCount(count) {
-  var b = slotBounds();
+function clampCount(count, frac) {
+  var b = slotBounds(frac);
   return Math.max(b.minC, Math.min(b.maxC, Math.round(count)));
 }
 function currentRightGap() {
@@ -1705,9 +1722,25 @@ function applyRightGap(gap, count, seriesLen) {
   S.follow = (g === defPad);
   return g;
 }
+function setRightPadFrac(frac, opts) {
+  var f = clampRightPadFrac(frac), c;
+  if (!S) return f;
+  S.rightPadFrac = f;
+  c = defaultCount(f);
+  S.view = { count: c, offset: 0, rightGap: defaultPadBars(c, f) };
+  S.follow = true;
+  if (!opts || opts.refit !== false) S.forceFit = true;
+  updateNavButtons();
+  if (typeof initControls === "function") {
+    try { initControls(); } catch (e) {}
+  }
+  scheduleDraw();
+  if (!opts || opts.persist !== false) persist();
+  return f;
+}
 function resetView() {
-  var c = defaultCount();
-  S.view = { count: c, offset: 0, rightGap: defaultPadBars(c) };
+  var f = currentPadFrac(), c = defaultCount(f);
+  S.view = { count: c, offset: 0, rightGap: defaultPadBars(c, f) };
   S.follow = true;
   S.priceScale = { auto: true, minP: 0, maxP: 1 };
   S.autoRange = null;
@@ -1843,16 +1876,30 @@ function drawChart() {
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
     ctx.fillText(formatPrice(SPECS[S.pair], price), w - 8, y);
   }
-  ctx.textAlign = "center"; ctx.textBaseline = "top";
-  var xTicks = 6, slotI, tickSi, tickT, local;
+  if (padBars > 0) {
+    var lastX = xAtSeries(layout, lastIndex);
+    ctx.save();
+    ctx.strokeStyle = "rgba(17,17,17,0.18)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(lastX, padT); ctx.lineTo(lastX, padT + plotH); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.textBaseline = "top";
+  var xTicks = 7, slotI, tickSi, tickT, local, tx;
   for (i = 0; i < xTicks; i++) {
     slotI = Math.round((i / (xTicks - 1)) * (nSlots - 1));
     tickSi = startIndex + slotI;
     tickT = lastT + (tickSi - lastIndex) * barMs;
     local = tickSi - visStart;
     if (local >= 0 && local < vis.length) tickT = vis[local].t;
-    ctx.fillText(formatWhen(tickT), xAtSeries(layout, tickSi), padT + plotH + 6);
+    tx = xAtSeries(layout, tickSi);
+    if (tx < padL + 20) { ctx.textAlign = "left"; tx = padL; }
+    else if (tx > padL + plotW - 20) { ctx.textAlign = "right"; tx = padL + plotW; }
+    else ctx.textAlign = "center";
+    ctx.fillStyle = tickSi > lastIndex ? "#666" : CHART.axis;
+    ctx.fillText(formatWhen(tickT), tx, padT + plotH + 6);
   }
+  ctx.fillStyle = CHART.axis;
   function strokeSeries(vals, color, yMap) {
     var started = false, v, x;
     ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.beginPath();
@@ -2089,7 +2136,15 @@ function initControls() {
   html += "<button type='button' id='btn-fav'>" + (S.favorites.indexOf(S.tf) >= 0 ? "Unfavorite" : "Favorite") + "</button>";
   ctrl.innerHTML = html;
   var moreAct = document.getElementById("more-actions");
-  if (moreAct) moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button>";
+  if (moreAct) {
+    var gapHtml = "<div class='gap-presets' id='gap-presets'><span class='gap-label'>Future space</span>";
+    RIGHT_PAD_PRESETS.forEach(function (v) {
+      var pct = Math.round(v * 100);
+      gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
+    });
+    gapHtml += "</div>";
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button>" + gapHtml;
+  }
   if (left) {
     left.innerHTML = "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>" +
       "<label class='field'>TF<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
@@ -2127,8 +2182,10 @@ function bindOnce() {
     if (id === "speed-sel") { S.speed = e.target.value; persist(); }
   });
   document.getElementById("top-bar").addEventListener("click", function (e) {
+    var gapBtn = e.target.closest && e.target.closest("[data-gap]");
     if (e.target.id === "btn-play") { S.playing = !S.playing; S.lastTick = 0; S.acc = 0; initControls(); }
     if (e.target.id === "btn-seed") requestNewSeed();
+    if (gapBtn) { setRightPadFrac(gapBtn.getAttribute("data-gap")); }
     if (e.target.id === "btn-fav") {
       var ix = S.favorites.indexOf(S.tf);
       if (ix >= 0) { if (S.favorites.length > 1) S.favorites = S.favorites.filter(function (f) { return f !== S.tf; }); }
@@ -2428,7 +2485,14 @@ function onPointerDown(e) {
     S.drag = { mode: "price", startY: p.y, minP: range.minP, maxP: range.maxP };
     return;
   }
-  if (onTimeAxis(layout, p.y)) { S.drag = { mode: "time", startX: p.x, count: S.view.count, offset: S.view.offset, startGap: currentRightGap(), startIndex: layout.startIndex, nSlots: layout.nSlots }; return; }
+  if (onTimeAxis(layout, p.y)) {
+    if (e.shiftKey) {
+      S.drag = { mode: "pad", startX: p.x, startFrac: currentPadFrac() };
+    } else {
+      S.drag = { mode: "time", startX: p.x, count: S.view.count, offset: S.view.offset, startGap: currentRightGap(), startIndex: layout.startIndex, nSlots: layout.nSlots };
+    }
+    return;
+  }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
   if (isTouch && S.tool === "cursor") {
     S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor" };
@@ -2491,6 +2555,10 @@ function onPointerMove(e) {
     half = Math.max(((S.drag.maxP - S.drag.minP) * Math.exp((p.y - S.drag.startY) * 0.01)) / 2, SPECS[S.pair].pip * 5);
     S.priceScale = { auto: false, minP: mid - half, maxP: mid + half };
     p.box.style.cursor = "ns-resize"; updateNavButtons(); scheduleDraw(); return;
+  }
+  if (S.drag.mode === "pad") {
+    setRightPadFrac(S.drag.startFrac + (p.x - S.drag.startX) / (layout.plotW || 1), { persist: false, refit: false });
+    p.box.style.cursor = "ew-resize"; updateNavButtons(); scheduleDraw(); return;
   }
   if (S.drag.mode === "time") {
     factor = Math.exp((p.x - S.drag.startX) * 0.008);
@@ -2566,7 +2634,7 @@ function onPointerUp(e) {
     return;
   }
   if (drag.mode === "price") { updateNavButtons(); persist(); return; }
-  if (drag.mode === "pan" || drag.mode === "time") { updateNavButtons(); return; }
+  if (drag.mode === "pan" || drag.mode === "time" || drag.mode === "pad") { updateNavButtons(); persist(); return; }
   if (drag.mode === "quick") { S.quick = null; scheduleDraw(); return; }
   if (drag.mode === "draw" && S.draft) {
     d = S.draft; S.draft = null;
@@ -2989,6 +3057,7 @@ function openFibPanel(id) {
 function openDrawSettings(id) { openFibPanel(id); }
 
 function startSession(engine, saved) {
+  var padFrac0 = (saved && saved.rightPadFrac != null) ? clampRightPadFrac(saved.rightPadFrac) : DEFAULT_RIGHT_PAD_FRAC;
   S = {
     engine: engine, quotes: allQuotes(engine),
     pair: saved && SPECS[saved.pair] ? saved.pair : "EURUSD",
@@ -3019,7 +3088,8 @@ function startSession(engine, saved) {
     hideDrawings: !!(saved && saved.hideDrawings),
     lockAll: !!(saved && saved.lockAll),
     dockOpen: !!(saved && saved.dockOpen),
-    view: { count: defaultCount(), offset: 0, rightGap: defaultPadBars(defaultCount()) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
+    rightPadFrac: padFrac0,
+    view: { count: defaultCount(padFrac0), offset: 0, rightGap: defaultPadBars(defaultCount(padFrac0), padFrac0) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
     autoRange: null, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
   };
