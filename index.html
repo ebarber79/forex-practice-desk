@@ -198,6 +198,7 @@
   }
   #tv-toolbar.horizontal #del-confirm { left: 0; bottom: auto; top: calc(100% + 6px); }
   #del-confirm.open { display: block; }
+  #tv-toolbar:has(#del-confirm.open) { overflow: visible; }
   #trade-menu {
     display: none; position: absolute; z-index: 24; left: 8px; top: 8px;
     background: #fff; color: #111; border: 1px solid #d0d0d0; border-radius: 8px;
@@ -271,7 +272,7 @@
     padding: 0 8px;
     background: var(--paper);
     border-bottom: 1px solid var(--border);
-    z-index: 8;
+    z-index: 22;
     position: relative;
   }
   #top-bar .sim-badge {
@@ -390,8 +391,11 @@
     min-height: 0 !important;
     max-height: none !important;
   }
+  #chart-sec {
+    --time-axis-h: 26px;
+  }
   #chart-sec .zoom-btns {
-    right: 60px; bottom: 22px; left: auto; top: auto;
+    right: 60px; bottom: calc(var(--time-axis-h, 26px) + 6px); left: auto; top: auto;
     flex-direction: row; gap: 3px; z-index: 3;
   }
   #chart-sec .zoom-btns button { width: 28px; min-height: 22px; font-size: 12px; padding: 0; }
@@ -401,6 +405,7 @@
     max-height: 32px;
     position: relative;
     z-index: 9;
+    flex-shrink: 0;
     background: var(--paper);
     border-top: 1px solid var(--border);
   }
@@ -474,10 +479,21 @@
     #top-bar button, #btn-more-top { min-height: 32px !important; font-size: 12px; }
     #bottom-dock, #bottom-dock, #dock-bar { flex-basis: 36px; height: 36px; max-height: 36px; }
     #btn-dock, #bottom-dock #btn-buy, #bottom-dock #btn-sell { min-height: 32px !important; }
-    #chart-sec .zoom-btns { right: 56px; bottom: 24px; flex-direction: row; }
+    #chart-sec { --time-axis-h: 28px; }
+    #chart-sec .zoom-btns { right: 56px; bottom: calc(var(--time-axis-h, 28px) + 6px); flex-direction: row; }
     #chart-sec .zoom-btns button { width: 32px; min-height: 32px; }
     .page > h1, .page > p, .banner, #chart-sec > h2, #chart-caption { display: revert; }
     #ctrl-row, #ind-row, #quotes, #quick-trade, #btn-tools { margin-left: 0 !important; margin-right: 0 !important; }
+  }
+  @media (max-width: 430px) {
+    #top-bar { gap: 4px; padding: 0 4px; }
+    #ctrl-pin-left, #ctrl-pin-right { gap: 4px; }
+    #top-bar .sim-badge { padding: 1px 4px; letter-spacing: 0.04em; }
+    #top-bar label.field { font-size: 0; gap: 0; }
+    #top-bar label.field select { font-size: 12px; min-width: 58px; }
+    #top-bar #btn-play { min-width: 44px; padding: 2px 6px !important; }
+    #ctrl-row { display: none; }
+    #top-overflow { width: min(340px, calc(100vw - 12px)); right: 4px; }
   }
 </style>
 </head>
@@ -1098,6 +1114,204 @@ function hexToRgba(hex, a) {
 function formatWhen(ms) {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(ms);
 }
+var _etFmt = null, ET_MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+function pad2(n) { return n < 10 ? "0" + n : String(n); }
+function etParts(ms) {
+  if (!_etFmt) {
+    _etFmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+    });
+  }
+  var parts = _etFmt.formatToParts(new Date(ms)), o = { year: 0, month: 0, monthShort: "", day: 0, hour: 0, minute: 0, second: 0 }, i, p;
+  for (i = 0; i < parts.length; i++) {
+    p = parts[i];
+    if (p.type === "year") o.year = Number(p.value);
+    else if (p.type === "month") { o.monthShort = p.value; o.month = ET_MONTHS[p.value] || Number(p.value); }
+    else if (p.type === "day") o.day = Number(p.value);
+    else if (p.type === "hour") o.hour = Number(p.value) % 24;
+    else if (p.type === "minute") o.minute = Number(p.value);
+    else if (p.type === "second") o.second = Number(p.value);
+  }
+  return o;
+}
+function etFromParts(y, m, d, hh, mm, ss) {
+  var guess = Date.UTC(y, m - 1, d, (hh || 0) + 5, mm || 0, ss || 0), i, p, dayShift, tod;
+  hh = hh || 0; mm = mm || 0; ss = ss || 0;
+  for (i = 0; i < 16; i++) {
+    p = etParts(guess);
+    dayShift = Date.UTC(y, m - 1, d) - Date.UTC(p.year, p.month - 1, p.day);
+    tod = ((hh - p.hour) * 3600 + (mm - p.minute) * 60 + (ss - p.second)) * 1000;
+    if (dayShift === 0 && tod === 0) return guess;
+    guess += dayShift + tod;
+  }
+  return guess;
+}
+function axisKind(tf) {
+  if (tf === "1s") return "seconds";
+  if (tf === "1W" || tf === "1M") return "month";
+  if (tf === "4H" || tf === "1D") return "day";
+  return "intraday";
+}
+function axisFontSize() { return 12; }
+function timeAxisHeight() { return isCompact() ? 28 : 26; }
+function axisFont(major) {
+  return (major ? "700 " : "500 ") + axisFontSize() + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+}
+function crispPx(n) {
+  var d = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+  return Math.round(n * d) / d;
+}
+function axisLabelText(tf, t, prevT, isFirst) {
+  var p = etParts(t), prev = prevT != null ? etParts(prevT) : null, kind = axisKind(tf), major = false, text;
+  if (kind === "seconds") {
+    if (prev && (p.day !== prev.day || p.month !== prev.month || p.year !== prev.year)) { text = p.monthShort + " " + p.day; major = true; }
+    else text = pad2(p.hour) + ":" + pad2(p.minute) + ":" + pad2(p.second);
+  } else if (kind === "intraday") {
+    if (!prev || p.day !== prev.day || p.month !== prev.month || p.year !== prev.year) { text = p.monthShort + " " + p.day; major = true; }
+    else text = pad2(p.hour) + ":" + pad2(p.minute);
+  } else if (kind === "day") {
+    if (!prev || p.month !== prev.month || p.year !== prev.year) { text = p.monthShort; major = true; }
+    else if (isFirst) text = p.monthShort + " " + p.day;
+    else text = String(p.day);
+  } else {
+    if (!prev || p.year !== prev.year) { text = String(p.year); major = true; }
+    else text = p.monthShort;
+  }
+  return { text: text, major: !!major };
+}
+function formatAxisFull(tf, t) {
+  var p = etParts(t), date = p.monthShort + " " + p.day + ", " + p.year;
+  if (tf === "1s") return date + " " + pad2(p.hour) + ":" + pad2(p.minute) + ":" + pad2(p.second);
+  if (tf === "1D" || tf === "1W" || tf === "1M") return date;
+  return date + " " + pad2(p.hour) + ":" + pad2(p.minute);
+}
+function snapEt(t, stepMs, kind) {
+  var p = etParts(t), sec, snapped, days;
+  if (kind === "month" && stepMs >= 300 * DAY_MS) return etFromParts(p.year, 1, 1, 0, 0, 0);
+  if (kind === "month" || stepMs >= 28 * DAY_MS) return etFromParts(p.year, p.month, 1, 0, 0, 0);
+  if (stepMs >= DAY_MS) {
+    days = Math.max(1, Math.round(stepMs / DAY_MS));
+    var dayNum = Math.floor((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(p.year, 0, 1)) / DAY_MS);
+    dayNum = Math.floor(dayNum / days) * days;
+    var dt = new Date(Date.UTC(p.year, 0, 1 + dayNum));
+    return etFromParts(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), 0, 0, 0);
+  }
+  sec = p.hour * 3600 + p.minute * 60 + p.second;
+  snapped = Math.floor(sec / (stepMs / 1000)) * (stepMs / 1000);
+  if (snapped < 0) snapped = 0;
+  return etFromParts(p.year, p.month, p.day, Math.floor(snapped / 3600), Math.floor((snapped % 3600) / 60), Math.floor(snapped % 60));
+}
+function nextEt(t, stepMs, kind) {
+  var p, m, y, days, dt;
+  if (kind === "month" && stepMs >= 300 * DAY_MS) return etFromParts(etParts(t).year + 1, 1, 1, 0, 0, 0);
+  if (kind === "month" || stepMs >= 28 * DAY_MS) {
+    p = etParts(t);
+    m = p.month + 1; y = p.year;
+    if (m > 12) { m = 1; y += 1; }
+    return etFromParts(y, m, 1, 0, 0, 0);
+  }
+  if (stepMs >= DAY_MS) {
+    days = Math.max(1, Math.round(stepMs / DAY_MS));
+    p = etParts(t);
+    dt = new Date(Date.UTC(p.year, p.month - 1, p.day + days));
+    return etFromParts(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate(), 0, 0, 0);
+  }
+  return t + stepMs;
+}
+function chooseAxisStep(tf, spanMs) {
+  var kind = axisKind(tf), steps, i;
+  if (kind === "seconds") steps = [5000, 10000, 15000, 30000, 60000, 120000, 300000];
+  else if (kind === "intraday") steps = [5 * 60000, 15 * 60000, 30 * 60000, 3600000, 2 * 3600000, 4 * 3600000, 12 * 3600000, DAY_MS];
+  else if (kind === "day") steps = [DAY_MS, 2 * DAY_MS, 3 * DAY_MS, 7 * DAY_MS, 14 * DAY_MS];
+  else steps = [28 * DAY_MS, 90 * DAY_MS, 365 * DAY_MS];
+  for (i = 0; i < steps.length; i++) if (spanMs / steps[i] <= 8) return steps[i];
+  return steps[steps.length - 1];
+}
+function timeAtSlot(layout, si) {
+  var lastI = layout.seriesLen - 1, local = si - layout.visStart, vis = layout.vis;
+  if (local >= 0 && vis && local < vis.length) return vis[local].t;
+  return layout.lastT + (si - lastI) * (layout.barMs || 1);
+}
+function placeTimeLabels(ctx, layout, tf) {
+  var plotLeft = layout.padL, plotRight = layout.padL + layout.plotW;
+  var startT = timeAtSlot(layout, layout.startIndex), endT = timeAtSlot(layout, layout.startIndex + layout.nSlots - 1);
+  var span = Math.max(layout.barMs || 1, endT - startT), kind = axisKind(tf);
+  var step = chooseAxisStep(tf, span), fontPx = layout.axisFontPx || axisFontSize();
+  var axisTop = layout.timeAxisTop, minGap = 10, labels = [], majors = [], minors = [];
+  var t0 = snapEt(startT, step, kind), t, i, info, prevT = null, tw, x, left, right, item;
+  if (t0 < startT - step) t0 = nextEt(t0, step, kind);
+  t = t0;
+  for (i = 0; i < 48 && t <= endT + step * 0.01; i++) {
+    if (t >= startT - 1) {
+      info = axisLabelText(tf, t, prevT, !majors.length && !minors.length);
+      ctx.font = axisFont(info.major);
+      tw = ctx.measureText(info.text).width;
+      x = xOfTime(layout, t);
+      if (!isFinite(x)) x = plotLeft + ((t - startT) / (span || 1)) * layout.plotW;
+      left = x - tw / 2; right = x + tw / 2;
+      if (left < plotLeft) { left = plotLeft; right = left + tw; }
+      if (right > plotRight) { right = plotRight; left = right - tw; }
+      if (left >= plotLeft - 0.5 && right <= plotRight + 0.5) {
+        item = { text: info.text, major: info.major, t: t, tw: tw, left: left, right: right, x: (left + right) / 2, top: axisTop + 4, bottom: axisTop + 4 + fontPx + 2, h: fontPx + 2 };
+        (info.major ? majors : minors).push(item);
+        prevT = t;
+      } else prevT = t;
+    }
+    t = nextEt(t, step, kind);
+    if (t <= (prevT || t0)) t = (prevT || t0) + step;
+  }
+  function fits(lab) {
+    var j;
+    for (j = 0; j < labels.length; j++) {
+      if (!(lab.right + minGap <= labels[j].left || lab.left >= labels[j].right + minGap)) return false;
+    }
+    return lab.left >= plotLeft - 0.5 && lab.right <= plotRight + 0.5;
+  }
+  majors.concat(minors).forEach(function (lab) { if (fits(lab)) labels.push(lab); });
+  labels.sort(function (a, b) { return a.x - b.x; });
+  return labels;
+}
+function drawTimeAxis(ctx, layout, tf) {
+  var labels, i, lab, fontPx = layout.axisFontPx || axisFontSize();
+  labels = placeTimeLabels(ctx, layout, tf);
+  layout.timeLabels = labels;
+  ctx.save();
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  for (i = 0; i < labels.length; i++) {
+    lab = labels[i];
+    ctx.font = axisFont(lab.major);
+    ctx.fillStyle = lab.t > layout.lastT ? "#333333" : CHART.axis;
+    ctx.fillText(lab.text, crispPx(lab.left), crispPx(lab.top));
+  }
+  ctx.restore();
+  return labels;
+}
+function drawTimePill(ctx, layout, tf, t, x) {
+  var text = formatAxisFull(tf, t), tw, padX = 7, padY = 3, fontPx = layout.axisFontPx || axisFontSize();
+  var w, h, left, top, r = 8;
+  ctx.save();
+  ctx.font = "600 " + fontPx + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+  tw = ctx.measureText(text).width;
+  w = tw + padX * 2; h = fontPx + padY * 2;
+  left = x - w / 2;
+  if (left < layout.padL) left = layout.padL;
+  if (left + w > layout.padL + layout.plotW) left = layout.padL + layout.plotW - w;
+  top = layout.timeAxisTop + Math.max(1, (layout.timeAxisH - h) / 2);
+  ctx.fillStyle = "#111111";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(crispPx(left), crispPx(top), w, h, r);
+  else ctx.rect(crispPx(left), crispPx(top), w, h);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, crispPx(left + padX), crispPx(top + h / 2));
+  ctx.restore();
+  layout.timePill = { text: text, left: left, right: left + w, top: top, bottom: top + h, t: t };
+}
+
 function formatDuration(ms) {
   var s = Math.abs(ms) / 1000, m, h, d;
   if (s < 60) return Math.round(s) + "s";
@@ -1746,7 +1960,7 @@ function defaultCount(frac) {
   var box = document.getElementById("chart-box");
   var w = (box && box.clientWidth) || window.innerWidth || 1400;
   var compact = w <= 700;
-  var plotW = Math.max(10, w - (compact ? 56 : 64));
+  var plotW = Math.max(10, w - (w <= 400 ? 52 : compact ? 56 : 64));
   var slot = compact ? TARGET_SLOT_MOB : TARGET_SLOT_DESK;
   var f = clampRightPadFrac(frac != null ? frac : currentPadFrac());
   return clampCount(Math.round((plotW / slot) * (1 - f)), f);
@@ -1892,7 +2106,9 @@ function drawChart() {
   var series = seriesFor(S.engine, S.pair, S.tf);
   S.series = series;
   var rsiH = S.showRsi ? Math.min(84, Math.max(64, h * 0.16)) : 0;
-  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 52 : 56, padT = 16, padB = isCompact() ? 22 : 20, gap = S.showRsi ? 10 : 0;
+  var fontPx = axisFontSize(), padB = timeAxisHeight();
+  var narrow = w <= 400;
+  var padL = narrow ? 2 : (isCompact() ? 4 : 8), padR = narrow ? 50 : (isCompact() ? 52 : 56), padT = 16, gap = S.showRsi ? 10 : 0;
   var plotW = Math.max(10, w - padL - padR), plotH = Math.max(10, h - padT - padB - rsiH - gap);
   var count = clampCount(S.view.count);
   S.view.count = count;
@@ -1932,8 +2148,9 @@ function drawChart() {
   S.forceFit = false;
   if (S.priceScale.auto) { minP = S.autoRange.minP; maxP = S.autoRange.maxP; }
   else if (S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
-  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, padFrac: padBars / nSlots, vis: vis, startIndex: startIndex, visStart: visStart, seriesLen: seriesLen, lastT: lastT, barMs: barMs, rightGap: rightGap };
+  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, padFrac: padBars / nSlots, vis: vis, startIndex: startIndex, visStart: visStart, seriesLen: seriesLen, lastT: lastT, barMs: barMs, rightGap: rightGap, axisFontPx: fontPx, timeAxisH: padB, timeAxisTop: h - padB, dpr: dpr, timeLabels: [] };
   S.layout = layout;
+  box.style.setProperty("--time-axis-h", padB + "px");
   var yOf = function (price) { return yOfPrice(layout, price); };
   ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1; ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = CHART.axis;
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
@@ -1949,21 +2166,6 @@ function drawChart() {
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(lastX, padT); ctx.lineTo(lastX, padT + plotH); ctx.stroke();
     ctx.restore();
-  }
-  ctx.textBaseline = "top";
-  var xTicks = 7, slotI, tickSi, tickT, local, tx;
-  for (i = 0; i < xTicks; i++) {
-    slotI = Math.round((i / (xTicks - 1)) * (nSlots - 1));
-    tickSi = startIndex + slotI;
-    tickT = lastT + (tickSi - lastIndex) * barMs;
-    local = tickSi - visStart;
-    if (local >= 0 && local < vis.length) tickT = vis[local].t;
-    tx = xAtSeries(layout, tickSi);
-    if (tx < padL + 20) { ctx.textAlign = "left"; tx = padL; }
-    else if (tx > padL + plotW - 20) { ctx.textAlign = "right"; tx = padL + plotW; }
-    else ctx.textAlign = "center";
-    ctx.fillStyle = tickSi > lastIndex ? "#666" : CHART.axis;
-    ctx.fillText(formatWhen(tickT), tx, padT + plotH + 6);
   }
   ctx.fillStyle = CHART.axis;
   function strokeSeries(vals, color, yMap) {
@@ -2037,7 +2239,8 @@ function drawChart() {
     ctx.fillText("70", w - 8, ry(70)); ctx.fillText("30", w - 8, ry(30)); ctx.fillText("RSI", w - 8, rTop + 8);
     strokeSeries(rsiVals, CHART.rsi, ry);
   }
-  var hv = S.hover;
+  drawTimeAxis(ctx, layout, S.tf);
+  var hv = S.hover, hoverT;
   if (hv) {
     ctx.strokeStyle = CHART.crosshair; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(hv.x, padT); ctx.lineTo(hv.x, padT + plotH); ctx.moveTo(padL, hv.y); ctx.lineTo(padL + plotW, hv.y); ctx.stroke();
@@ -2045,15 +2248,20 @@ function drawChart() {
     var hoverText;
     if (hv.i >= 0 && hv.i < vis.length) {
       c = vis[hv.i];
+      hoverT = c.t;
       hoverText = formatWhen(c.t) + "  O " + formatPrice(spec, c.o) + "  H " + formatPrice(spec, c.h) + "  L " + formatPrice(spec, c.l) + "  C " + formatPrice(spec, c.c);
     } else {
-      hoverText = formatWhen(timeAtX(layout, hv.x)) + "  (future)";
+      hoverT = timeAtX(layout, hv.x);
+      hoverText = formatWhen(hoverT) + "  (future)";
     }
     ctx.font = "12px ui-monospace, Consolas, monospace";
     tw = ctx.measureText(hoverText).width + 16;
     ctx.fillStyle = CHART.labelBg; ctx.fillRect(padL, 6, Math.min(tw, plotW), 20);
     ctx.strokeStyle = CHART.labelBorder; ctx.strokeRect(padL, 6, Math.min(tw, plotW), 20);
     ctx.fillStyle = CHART.ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(hoverText, padL + 8, 16);
+    drawTimePill(ctx, layout, S.tf, hoverT, hv.x);
+  } else {
+    layout.timePill = null;
   }
   updateNavButtons();
   document.body.setAttribute("data-ready", "1");
@@ -2585,7 +2793,10 @@ function boxXY(e) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top, box: box };
 }
 function onPriceAxis(layout, x) { return x >= layout.padL + layout.plotW - 2; }
-function onTimeAxis(layout, y) { return y >= layout.padT + layout.plotH - 4 && y <= layout.h; }
+function onTimeAxis(layout, y) {
+  var top = layout.timeAxisTop != null ? layout.timeAxisTop - 2 : layout.padT + layout.plotH - 4;
+  return y >= top && y <= layout.h;
+}
 
 function onPointerDown(e) {
   var layout = S.layout, pt, p, canvas, isTouch;
