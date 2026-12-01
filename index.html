@@ -26,12 +26,13 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
-  .page { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  .page { max-width: none; width: 100%; margin: 0 auto; padding: 8px 10px 16px; }
   h1 { font-size: 1.75rem; margin: 0 0 8px; }
   h2 { font-size: 1.2rem; margin: 0 0 10px; }
   p, .caption { color: var(--muted); margin: 0 0 12px; }
   .caption { font-size: 13px; }
-  section { background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+  section { background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 0 0 12px; }
+  #chart-sec { padding: 8px 8px 10px; }
   .banner, .callout { padding: 10px 12px; border-radius: 8px; margin: 0 0 14px; font-size: 14px; }
   .banner { background: var(--banner); border: 1px solid #c5d8f0; }
   .banner strong { display: block; margin-bottom: 2px; }
@@ -53,18 +54,15 @@
   label.toggle { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); padding-bottom: 4px; }
   .quotes { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: baseline; margin: 6px 0 10px; }
   .quotes small { font-size: 13px; color: var(--muted); font-family: inherit; }
-  .workspace { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
-  .tools { display: flex; flex-direction: column; flex-wrap: wrap; gap: 6px; flex: 0 0 84px; max-width: 100%; background: #f7f7f7; padding: 6px; }
+  .workspace { display: flex; flex-wrap: wrap; gap: 0; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0; touch-action: none; overscroll-behavior: contain; }
+  .tools { display: none; flex-direction: column; flex-wrap: wrap; gap: 6px; flex: 0 0 84px; max-width: 100%; background: #f7f7f7; padding: 6px; border-right: 1px solid var(--border); }
+  body.tools-open .tools { display: flex; }
   .tools button { width: 100%; text-align: center; padding: 5px 6px; font-size: 12px; }
-  @media (max-width: 700px) {
-    .tools { flex-direction: row; flex: 1 1 100%; }
-    .tools button { width: auto; }
-  }
-  .chart-box { position: relative; flex: 1 1 280px; min-width: 0; width: 100%; height: min(440px, 62vh); min-height: 280px; touch-action: none; overscroll-behavior: contain; }
-  .chart-box.rsi-on { height: min(560px, 72vh); min-height: 360px; }
+  .chart-box { position: relative; flex: 1 1 0; min-width: 0; width: 100%; height: min(640px, 70vh); min-height: 320px; touch-action: none; overscroll-behavior: contain; }
+  .chart-box.rsi-on { height: min(760px, 80vh); min-height: 400px; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; overscroll-behavior: contain; }
-  .zoom-btns { position: absolute; right: 76px; bottom: 36px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
-  .zoom-btns button { width: 44px; height: 28px; padding: 0; }
+  .zoom-btns { position: absolute; right: 60px; bottom: 36px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+  .zoom-btns button { width: 44px; min-height: 32px; padding: 0; }
   .note-input { position: absolute; font: 14px system-ui, sans-serif; color: #111; background: #fff; border: 1px solid #000; border-radius: 4px; padding: 4px 8px; width: 180px; max-width: 70%; z-index: 3; }
   .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 12px; }
   .metric { background: var(--fill); border-radius: 8px; padding: 10px 12px; }
@@ -81,36 +79,56 @@
   .help .eq { font-family: ui-monospace, Consolas, monospace; background: var(--fill); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
   #notice, #margin-call, #positions-sec, #history-sec { display: none; }
   #positions-sec.show, #history-sec.show, #notice.show, #margin-call.show { display: block; }
-  .tools-toggle, .fold-btn, #jump-latest { display: none; }
-  .fold-btn { width: 100%; text-align: left; background: transparent; border: 0; padding: 8px 0; font-size: 1.2rem; font-weight: 600; color: var(--ink); }
-  .zoom-btns button { width: 44px; min-height: 32px; }
+  .tools-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; margin: 0 0 8px; }
+  .fold-btn { display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 0; font-size: 1.2rem; font-weight: 600; color: var(--ink); }
+  #jump-latest, #fib-edit { display: none; }
   #zoom-auto.active { background: var(--ink); color: #fff; }
-  #jump-latest.show { display: block; }
-  .workspace { touch-action: none; overscroll-behavior: contain; }
+  #jump-latest.show, #fib-edit.show { display: block; }
   html, body { overflow-x: hidden; }
+  .fib-panel { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.35); align-items: flex-end; justify-content: center; padding: 12px; }
+  .fib-panel.open, .fib-panel.open[hidden] { display: flex !important; }
+  .fib-panel-inner { background: #fff; color: #111; border: 1px solid #111; border-radius: 10px; width: min(520px, 100%); max-height: min(88vh, 760px); overflow: auto; padding: 12px 14px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.2); }
+  .fib-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+  .fib-head h2 { margin: 0; font-size: 1.15rem; }
+  .fib-levels { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 12px; }
+  .fib-levels th, .fib-levels td { padding: 6px 4px; border-bottom: 1px solid #e6e6e6; text-align: left; vertical-align: middle; }
+  .fib-levels input[type="number"] { width: 88px; min-width: 0; padding: 6px; }
+  .fib-levels input[type="color"] { width: 40px; height: 32px; padding: 0; border: 1px solid #bdbdbd; background: #fff; }
+  .fib-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .fib-opts label { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 36px; }
+  .fib-opts label.field { flex-direction: column; align-items: stretch; gap: 3px; }
   @media (max-width: 700px) {
-    .page { padding: 8px; }
-    h1 { font-size: 1.35rem; margin: 0 0 6px; }
-    section { padding: 12px; margin: 0 0 10px; }
+    .page { padding: 6px 0 12px; }
+    .page > h1, .page > p, .banner, #chart-sec > h2, #chart-sec > .caption, #ctrl-row, #ind-row, #quotes, #btn-tools { margin-left: 10px; margin-right: 10px; }
+    .banner { margin-left: 10px; margin-right: 10px; }
+    h1 { font-size: 1.35rem; margin: 0 10px 6px; }
+    section { padding: 12px 10px; margin: 0 0 10px; }
+    #chart-sec { padding: 8px 0 0; margin: 0 0 10px; border-left: 0; border-right: 0; border-radius: 0; }
     button, label.field input, label.field select { min-height: 44px; padding: 8px 12px; }
-    .tools-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 0 8px; }
-    .tools { display: none; flex-direction: row; flex: 1 1 100%; }
-    body.tools-open .tools { display: flex; }
-    .tools button { min-width: 72px; min-height: 44px; font-size: 14px; }
-    .chart-box { height: min(68vh, calc(100dvh - 200px)); min-height: 320px; }
-    .chart-box.rsi-on { height: min(76vh, calc(100dvh - 160px)); }
-    .zoom-btns { right: 72px; bottom: 32px; }
+    .tools-toggle { min-height: 44px; margin: 0 10px 8px; }
+    .tools { flex-direction: row; flex: 1 1 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+    .tools button { width: auto; min-width: 72px; min-height: 44px; font-size: 14px; }
+    .chart-box { height: min(72vh, calc(100dvh - 180px)); min-height: 340px; }
+    .chart-box.rsi-on { height: min(80vh, calc(100dvh - 140px)); }
+    .workspace { border-radius: 0; border-left: 0; border-right: 0; }
+    .zoom-btns { right: 50px; bottom: 30px; }
     .zoom-btns button { width: 48px; min-height: 44px; font-size: 16px; }
-    .fold-btn { display: block; }
+    .fold-btn { padding: 8px 0; }
     .fold.closed .fold-body { display: none; }
     .quotes { font-size: 16px; gap: 10px; }
+    .fib-opts { grid-template-columns: 1fr; }
+    .fib-levels input[type="number"] { min-height: 44px; width: 96px; }
+    .fib-levels input[type="color"] { width: 44px; height: 44px; }
+    .fib-panel { align-items: stretch; padding: 0; }
+    .fib-panel-inner { width: 100%; max-height: 100%; border-radius: 0; }
   }
   @media (max-width: 900px) and (orientation: landscape) {
-    .page { padding: 6px 8px; }
-    h1 { font-size: 1.15rem; margin: 0 0 4px; }
+    .page { padding: 4px 0; }
+    h1 { font-size: 1.15rem; margin: 0 8px 4px; }
     .banner { display: none; }
-    .chart-box, .chart-box.rsi-on { height: min(86vh, calc(100dvh - 96px)); min-height: 200px; }
+    .chart-box, .chart-box.rsi-on { height: min(86vh, calc(100dvh - 88px)); min-height: 200px; }
     section { margin: 0 0 8px; padding: 8px 10px; }
+    #chart-sec { padding: 4px 0 0; }
   }
 </style>
 </head>
@@ -120,7 +138,7 @@
   <p>A sandbox chart for practicing forex orders with simulated prices and fake money. Nothing here is a live market, a broker, or a real account.</p>
   <div class="banner"><strong>Simulated practice data</strong> Prices are a generated random walk with volatility clustering, not a live feed. There is no broker connection, no login, and no real money. Use this to practice entries, stops, and position size.</div>
 
-  <section>
+  <section id="chart-sec">
     <h2>Chart</h2>
     <p class="caption" id="chart-caption"></p>
     <div class="row" id="ctrl-row"></div>
@@ -136,7 +154,8 @@
           <button type="button" id="zoom-out" title="Zoom out">−</button>
           <button type="button" id="zoom-auto" class="active" title="Auto-scale price">A</button>
           <button type="button" id="jump-latest" title="Jump to latest">»</button>
-          <button type="button" id="zoom-reset" title="Reset zoom">Reset</button>
+          <button type="button" id="fib-edit" title="Fibonacci settings">Fib</button>
+          <button type="button" id="zoom-reset" title="Reset zoom, pan, and right space">Reset</button>
         </div>
         <input id="note-input" class="note-input" type="text" placeholder="Note" style="display:none">
       </div>
@@ -188,6 +207,21 @@
     </div>
   </section>
 </div>
+
+<div id="fib-panel" class="fib-panel" hidden>
+  <div class="fib-panel-inner" role="dialog" aria-labelledby="fib-title">
+    <div class="fib-head">
+      <h2 id="fib-title">Fibonacci retracement</h2>
+      <button type="button" id="fib-close">Close</button>
+    </div>
+    <p class="caption">Levels and style apply to this drawing and become the default for the next Fib you draw.</p>
+    <table class="fib-levels">
+      <thead><tr><th>On</th><th>Level</th><th>Color</th></tr></thead>
+      <tbody id="fib-level-rows"></tbody>
+    </table>
+    <div class="fib-opts" id="fib-opts"></div>
+  </div>
+</div>
 <script>
 (function () {
 "use strict";
@@ -195,7 +229,20 @@
 var PAIR_IDS = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "XAUUSD"];
 var TF_VALUES = ["1s", "1m", "3m", "5m", "15m", "30m", "45m", "1H", "2H", "3H", "4H", "1D", "1W", "1M"];
 var DEFAULT_FAVORITES = ["1m", "5m", "15m", "1H", "4H", "1D"];
-var FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+var FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236];
+var FIB_DEFAULT_LEVELS = [
+  { value: 0, on: true, color: "#787B86" },
+  { value: 0.236, on: true, color: "#F23645" },
+  { value: 0.382, on: true, color: "#FF9800" },
+  { value: 0.5, on: true, color: "#4CAF50" },
+  { value: 0.618, on: true, color: "#089981" },
+  { value: 0.786, on: true, color: "#00BCD4" },
+  { value: 1, on: true, color: "#787B86" },
+  { value: 1.618, on: true, color: "#F23645" },
+  { value: 2.618, on: false, color: "#9C27B0" },
+  { value: 3.618, on: false, color: "#E91E63" },
+  { value: 4.236, on: false, color: "#795548" }
+];
 var SPECS = {
   EURUSD: { id: "EURUSD", label: "EUR/USD", start: 1.0824, pip: 0.0001, digits: 5, spreadPips: 1.2, contract: 100000, quoteIsUsd: true, annualVol: 0.085 },
   GBPUSD: { id: "GBPUSD", label: "GBP/USD", start: 1.2716, pip: 0.0001, digits: 5, spreadPips: 1.4, contract: 100000, quoteIsUsd: true, annualVol: 0.1 },
@@ -439,6 +486,13 @@ function formatPips(n) {
   if (n < 0) return "-" + body;
   return body;
 }
+function hexToRgba(hex, a) {
+  var h = String(hex || "#787B86").replace("#", ""), n;
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  n = parseInt(h, 16);
+  if (!isFinite(n)) n = 0x787B86;
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+}
 function formatWhen(ms) {
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(ms);
 }
@@ -524,56 +578,125 @@ function saveSaved(state) {
 
 
 function xAt(layout, i) { return layout.padL + (i + 0.5) * layout.slot; }
+function xAtSeries(layout, si) { return layout.padL + (si - layout.startIndex + 0.5) * layout.slot; }
 function yOfPrice(layout, p) { return layout.padT + ((layout.maxP - p) / (layout.maxP - layout.minP || 1)) * layout.plotH; }
-function xOfTime(layout, t) {
-  var vis = layout.vis, last, dt, i;
-  if (!vis.length) return layout.padL;
-  if (t <= vis[0].t) return xAt(layout, 0);
-  last = vis.length - 1;
-  if (t >= vis[last].t) {
-    if (vis.length === 1) return xAt(layout, 0);
-    dt = vis[last].t - vis[last - 1].t || 1;
-    return xAt(layout, last) + ((t - vis[last].t) / dt) * layout.slot;
+function barSizeMs(tf, series) {
+  if (TF_MS[tf]) return TF_MS[tf];
+  if (series && series.length >= 2) {
+    var dt = series[series.length - 1].t - series[series.length - 2].t;
+    if (dt > 0) return dt;
   }
-  for (i = 0; i < last; i++) {
-    if (t >= vis[i].t && t <= vis[i + 1].t) {
-      dt = vis[i + 1].t - vis[i].t || 1;
-      return xAt(layout, i) + ((t - vis[i].t) / dt) * layout.slot;
+  if (tf === "1D") return DAY_MS;
+  if (tf === "1W") return WEEK_MS;
+  if (tf === "1M") return 30 * DAY_MS;
+  return 60000;
+}
+function seriesIndexAtTime(layout, t) {
+  var lastI = layout.seriesLen - 1, lastT = layout.lastT, vis = layout.vis, i, dt;
+  if (!isFinite(t) || layout.seriesLen <= 0) return Math.max(0, lastI);
+  if (t >= lastT || lastI <= 0) return lastI + (t - lastT) / (layout.barMs || 1);
+  if (vis && vis.length) {
+    if (t <= vis[0].t) return layout.visStart + (t - vis[0].t) / (layout.barMs || 1);
+    for (i = 0; i < vis.length - 1; i++) {
+      if (t >= vis[i].t && t <= vis[i + 1].t) {
+        dt = vis[i + 1].t - vis[i].t || layout.barMs || 1;
+        return layout.visStart + i + (t - vis[i].t) / dt;
+      }
     }
   }
-  return xAt(layout, last);
+  return lastI + (t - lastT) / (layout.barMs || 1);
 }
+function xOfTime(layout, t) { return xAtSeries(layout, seriesIndexAtTime(layout, t)); }
 function timeAtX(layout, x) {
-  var vis = layout.vis, iFloat, last, dt, i, f;
-  if (!vis.length) return 0;
-  iFloat = (x - layout.padL) / layout.slot - 0.5;
-  if (iFloat <= 0) return vis[0].t;
-  last = vis.length - 1;
-  if (iFloat >= last) {
-    if (vis.length === 1) return vis[0].t;
-    dt = vis[last].t - vis[last - 1].t || 1;
-    return vis[last].t + (iFloat - last) * dt;
-  }
-  i = Math.floor(iFloat); f = iFloat - i;
+  var si = (x - layout.padL) / (layout.slot || 1) - 0.5 + layout.startIndex;
+  var lastI = layout.seriesLen - 1, vis = layout.vis, i, f, local;
+  if (layout.seriesLen <= 0) return 0;
+  if (si >= lastI || !vis || !vis.length) return layout.lastT + (si - lastI) * (layout.barMs || 1);
+  local = si - layout.visStart;
+  if (local <= 0) return vis[0].t + local * (layout.barMs || 1);
+  if (local >= vis.length - 1) return vis[vis.length - 1].t + (local - (vis.length - 1)) * (layout.barMs || 1);
+  i = Math.floor(local); f = local - i;
   return vis[i].t + f * (vis[i + 1].t - vis[i].t);
 }
 function priceAtY(layout, y) { return layout.maxP - ((y - layout.padT) / layout.plotH) * (layout.maxP - layout.minP || 1); }
 function indexAtX(layout, x) {
-  if (!layout.vis.length) return 0;
-  var i = Math.round((x - layout.padL) / layout.slot - 0.5);
-  if (i < 0) return 0;
-  if (i >= layout.vis.length) return layout.vis.length - 1;
-  return i;
+  if (!layout.vis || !layout.vis.length) return 0;
+  var si = Math.round((x - layout.padL) / (layout.slot || 1) - 0.5 + layout.startIndex);
+  var local = si - layout.visStart;
+  if (local < 0) return 0;
+  if (local >= layout.vis.length) return -1;
+  return local;
 }
 function snapTo(layout, x, y, magnet) {
-  var t = timeAtX(layout, x), p = priceAtY(layout, y), c, levels, best, bestD, i, d;
-  if (!magnet || !layout.vis.length) return { t: t, p: p };
-  c = layout.vis[indexAtX(layout, x)];
+  var t = timeAtX(layout, x), p = priceAtY(layout, y), c, levels, best, bestD, i, d, idx;
+  idx = indexAtX(layout, x);
+  if (!magnet || !layout.vis.length || idx < 0 || idx >= layout.vis.length) return { t: t, p: p };
+  c = layout.vis[idx];
   t = c.t;
   levels = [c.o, c.h, c.l, c.c];
   best = levels[0]; bestD = Math.abs(yOfPrice(layout, levels[0]) - y);
   for (i = 1; i < levels.length; i++) { d = Math.abs(yOfPrice(layout, levels[i]) - y); if (d < bestD) { bestD = d; best = levels[i]; } }
   return { t: t, p: best };
+}
+function defaultFibPrefs() {
+  return {
+    levels: FIB_DEFAULT_LEVELS.map(function (l) { return { value: l.value, on: l.on, color: l.color }; }),
+    extendLeft: false,
+    extendRight: false,
+    reverse: false,
+    showPrices: true,
+    levelFormat: "values",
+    labels: "right",
+    background: true,
+    opacity: 20,
+    trendline: true,
+    lineWidth: 1,
+    lineStyle: "solid"
+  };
+}
+function cloneFibPrefs(src) {
+  var d = defaultFibPrefs();
+  if (!src) return d;
+  if (Array.isArray(src.levels) && src.levels.length) {
+    d.levels = src.levels.map(function (l) {
+      return { value: Number(l.value), on: !!l.on, color: typeof l.color === "string" && l.color ? l.color : "#787B86" };
+    }).filter(function (l) { return isFinite(l.value); });
+  }
+  d.extendLeft = !!src.extendLeft;
+  d.extendRight = !!src.extendRight;
+  d.reverse = !!src.reverse;
+  d.showPrices = src.showPrices !== false;
+  d.levelFormat = src.levelFormat === "percent" ? "percent" : "values";
+  d.labels = src.labels === "left" ? "left" : "right";
+  d.background = src.background !== false;
+  d.opacity = isFinite(Number(src.opacity)) ? Math.max(0, Math.min(100, Number(src.opacity))) : 20;
+  d.trendline = src.trendline !== false;
+  d.lineWidth = isFinite(Number(src.lineWidth)) ? Math.max(1, Math.min(4, Number(src.lineWidth))) : 1;
+  d.lineStyle = src.lineStyle === "dashed" || src.lineStyle === "dotted" ? src.lineStyle : "solid";
+  return d;
+}
+function fibStyle(d) { return cloneFibPrefs(d && d.fib ? d.fib : (S && S.fibPrefs)); }
+function fibDash(style) {
+  if (style === "dashed") return [7, 5];
+  if (style === "dotted") return [2, 3];
+  return [];
+}
+function fibLevelPrice(d, lv, style) {
+  var a = d.a.p, b = d.b.p;
+  if (style && style.reverse) return a + (b - a) * lv;
+  return b + (a - b) * lv;
+}
+function fibXRange(layout, d, style) {
+  var xa = xOfTime(layout, d.a.t), xb = xOfTime(layout, d.b.t);
+  var x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
+  if (x1 - x0 < 2) x1 = x0 + 2;
+  if (style.extendLeft) x0 = layout.padL;
+  if (style.extendRight) x1 = layout.padL + layout.plotW;
+  return { xa: xa, xb: xb, x0: x0, x1: x1 };
+}
+function fibLevelLabel(lv, price, spec, style) {
+  var level = style.levelFormat === "percent" ? (lv * 100).toFixed(1) + "%" : (Math.abs(lv - Math.round(lv)) < 1e-9 ? String(lv) : lv.toFixed(3));
+  return style.showPrices ? (level + "  " + formatPrice(spec, price)) : level;
 }
 function distToSeg(x, y, x1, y1, x2, y2) {
   var dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy, t;
@@ -614,16 +737,20 @@ function hitDrawing(d, layout, x, y) {
     return null;
   }
   if (d.kind === "fib") {
-    for (i = 0; i < FIB_LEVELS.length; i++) {
-      lv = FIB_LEVELS[i]; p = d.b.p + (d.a.p - d.b.p) * lv;
+    var st = fibStyle(d), xr = fibXRange(layout, d, st), lvList = st.levels, li;
+    if (st.trendline && distToSeg(x, y, xa, ya, xb, yb) <= 7) return "body";
+    if (x < xr.x0 - 6 || x > xr.x1 + 6) return null;
+    for (li = 0; li < lvList.length; li++) {
+      if (!lvList[li].on) continue;
+      lv = lvList[li].value; p = fibLevelPrice(d, lv, st);
       if (Math.abs(y - yOfPrice(layout, p)) <= 6) return "body";
     }
-    return distToSeg(x, y, xa, ya, xb, yb) <= 7 ? "body" : null;
+    return null;
   }
   return null;
 }
 function moveDrawing(d, handle, pt, dt, dp) {
-  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text };
+  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined };
   if (handle === "body") {
     n.a = { t: n.a.t + dt, p: n.a.p + dp };
     if (n.b) n.b = { t: n.b.t + dt, p: n.b.p + dp };
@@ -684,15 +811,38 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
       ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
     } else if (d.b && d.kind === "fib") {
-      xb = xOfTime(layout, d.b.t);
-      ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yOfPrice(layout, d.b.p)); ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = "11px ui-monospace, Consolas, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
-      for (i = 0; i < FIB_LEVELS.length; i++) {
-        lv = FIB_LEVELS[i]; p = d.b.p + (d.a.p - d.b.p) * lv; y = yOfPrice(layout, p);
-        ctx.strokeStyle = (lv === 0 || lv === 1) ? col : (lv === 0.5 ? CHART.fibMid : CHART.fib);
-        ctx.beginPath(); ctx.moveTo(layout.padL, y); ctx.lineTo(layout.padL + layout.plotW, y); ctx.stroke();
-        ctx.fillStyle = CHART.muted; ctx.fillText(lv.toFixed(3) + "  " + formatPrice(spec, p), Math.max(xa, xb) + 4, y - 1);
+      var st = fibStyle(d), xr = fibXRange(layout, d, st), lvList = st.levels, onLv = [], alpha, yi, yj, lx;
+      xb = xr.xb; yb = yOfPrice(layout, d.b.p);
+      for (i = 0; i < lvList.length; i++) if (lvList[i].on) onLv.push(lvList[i]);
+      onLv.sort(function (a, b) { return a.value - b.value; });
+      if (st.background && onLv.length >= 2) {
+        alpha = (st.opacity / 100);
+        for (i = 0; i < onLv.length - 1; i++) {
+          yi = yOfPrice(layout, fibLevelPrice(d, onLv[i].value, st));
+          yj = yOfPrice(layout, fibLevelPrice(d, onLv[i + 1].value, st));
+          ctx.fillStyle = hexToRgba(onLv[i + 1].color || onLv[i].color, alpha);
+          ctx.fillRect(xr.x0, Math.min(yi, yj), Math.max(1, xr.x1 - xr.x0), Math.abs(yj - yi));
+        }
       }
+      if (st.trendline) {
+        ctx.strokeStyle = col; ctx.lineWidth = st.lineWidth; ctx.setLineDash(fibDash(st.lineStyle));
+        ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = st.labels === "left" ? "left" : "right";
+      ctx.textBaseline = "bottom";
+      ctx.lineWidth = st.lineWidth;
+      ctx.setLineDash(fibDash(st.lineStyle));
+      for (i = 0; i < onLv.length; i++) {
+        lv = onLv[i].value; p = fibLevelPrice(d, lv, st); y = yOfPrice(layout, p);
+        ctx.strokeStyle = onLv[i].color || col;
+        ctx.beginPath(); ctx.moveTo(xr.x0, y); ctx.lineTo(xr.x1, y); ctx.stroke();
+        ctx.fillStyle = onLv[i].color || CHART.muted;
+        lx = st.labels === "left" ? xr.x0 + 3 : xr.x1 - 3;
+        ctx.fillText(fibLevelLabel(lv, p, spec, st), lx, y - 1);
+      }
+      ctx.setLineDash([]);
+      ctx.textAlign = "left";
     } else if (d.b && d.kind === "measure") {
       xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
       ctx.fillStyle = CHART.measureFill; ctx.strokeStyle = col;
@@ -728,6 +878,7 @@ function persist() {
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
     showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, magnet: S.magnet, favorites: S.favorites.slice(),
     nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing,
+    fibPrefs: cloneFibPrefs(S.fibPrefs),
     sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar }
   });
 }
@@ -775,7 +926,7 @@ function setNotice(msg) {
 }
 
 
-var RIGHT_PAD = 5, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
+var RIGHT_PAD_FRAC = 0.18, MAX_FUTURE_FRAC = 0.5, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
 var drawPending = false, lastCanvasW = 0, lastCanvasH = 0, lastDpr = 0;
 
 function isCompact() {
@@ -783,32 +934,58 @@ function isCompact() {
   var w = box && box.clientWidth ? box.clientWidth : window.innerWidth;
   return w < 540 || (window.matchMedia && window.matchMedia("(max-width: 700px)").matches);
 }
+function defaultPadBars(count) {
+  count = Math.max(MIN_COUNT, count || 1);
+  return Math.max(4, Math.round(count * RIGHT_PAD_FRAC / (1 - RIGHT_PAD_FRAC)));
+}
 function defaultCount() { return clampCount(isCompact() ? 52 : 100); }
 function plotWidthGuess() {
   var box = document.getElementById("chart-box");
   var w = box && box.clientWidth ? box.clientWidth : 800;
-  return Math.max(40, w - 78);
+  return Math.max(40, w - (isCompact() ? 48 : 62));
 }
 function slotBounds() {
   var plotW = (S && S.layout && S.layout.plotW) ? S.layout.plotW : plotWidthGuess();
-  var pad = (S && S.follow && S.view && S.view.offset === 0) ? RIGHT_PAD : 0;
-  var minC = Math.max(MIN_COUNT, Math.ceil(plotW / MAX_SLOT) - pad);
-  var maxC = Math.max(minC, Math.floor(plotW / MIN_SLOT) - pad);
-  return { minC: minC, maxC: Math.min(maxC, 400), pad: pad };
+  var minSlots = Math.max(MIN_COUNT + 4, Math.ceil(plotW / MAX_SLOT));
+  var maxSlots = Math.max(minSlots, Math.min(500, Math.floor(plotW / MIN_SLOT)));
+  var minC = Math.max(MIN_COUNT, Math.round(minSlots * (1 - RIGHT_PAD_FRAC)));
+  var maxC = Math.max(minC, Math.round(maxSlots * (1 - RIGHT_PAD_FRAC)));
+  return { minC: minC, maxC: maxC, pad: defaultPadBars(S && S.view ? S.view.count : (isCompact() ? 52 : 100)) };
 }
 function clampCount(count) {
   var b = slotBounds();
   return Math.max(b.minC, Math.min(b.maxC, Math.round(count)));
 }
+function currentRightGap() {
+  var count = S.view && S.view.count ? S.view.count : defaultCount();
+  var defPad = defaultPadBars(count);
+  if (S.follow) return defPad;
+  if (S.view && S.view.offset > 0) return -S.view.offset;
+  if (S.view && typeof S.view.rightGap === "number") return S.view.rightGap;
+  return defPad;
+}
+function applyRightGap(gap, count, seriesLen) {
+  var defPad = defaultPadBars(count);
+  var nSlots = count + defPad;
+  var maxFuture = Math.max(defPad, Math.round(nSlots * MAX_FUTURE_FRAC));
+  var maxHist = Math.max(0, (seriesLen || 1) - 1);
+  var g = Math.max(-maxHist, Math.min(maxFuture, Math.round(gap)));
+  S.view = { count: count, offset: g >= 0 ? 0 : -g, rightGap: g };
+  S.follow = (g === defPad);
+  return g;
+}
 function resetView() {
-  S.view = { count: defaultCount(), offset: 0 };
+  var c = defaultCount();
+  S.view = { count: c, offset: 0, rightGap: defaultPadBars(c) };
   S.follow = true;
   S.priceScale = { auto: true, minP: 0, maxP: 1 };
   S.autoRange = null;
 }
 function jumpToLatest() {
+  var c = S.view && S.view.count ? S.view.count : defaultCount();
   S.follow = true;
   S.view.offset = 0;
+  S.view.rightGap = defaultPadBars(c);
   updateNavButtons();
   scheduleDraw();
 }
@@ -821,6 +998,8 @@ function setAutoScale() {
 function updateNavButtons() {
   var jump = document.getElementById("jump-latest");
   var autoBtn = document.getElementById("zoom-auto");
+  var fibBtn = document.getElementById("fib-edit");
+  var sel;
   if (jump) {
     if (S && !S.follow) jump.classList.add("show");
     else jump.classList.remove("show");
@@ -828,6 +1007,11 @@ function updateNavButtons() {
   if (autoBtn) {
     if (S && S.priceScale && S.priceScale.auto) autoBtn.classList.add("active");
     else autoBtn.classList.remove("active");
+  }
+  if (fibBtn) {
+    sel = S && S.selectedId && S.drawings ? S.drawings.filter(function (d) { return d.id === S.selectedId && d.kind === "fib"; })[0] : null;
+    if (sel) fibBtn.classList.add("show");
+    else fibBtn.classList.remove("show");
   }
 }
 function scheduleDraw() {
@@ -867,22 +1051,34 @@ function drawChart() {
   var series = seriesFor(S.engine, S.pair, S.tf);
   S.series = series;
   var rsiH = S.showRsi ? Math.min(112, Math.max(80, h * 0.22)) : 0;
-  var padL = 10, padR = isCompact() ? 56 : 68, padT = 28, padB = isCompact() ? 34 : 26, gap = S.showRsi ? 14 : 0;
+  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 44 : 54, padT = 26, padB = isCompact() ? 32 : 24, gap = S.showRsi ? 14 : 0;
   var plotW = Math.max(10, w - padL - padR), plotH = Math.max(10, h - padT - padB - rsiH - gap);
-  if (S.follow) S.view.offset = 0;
   var count = clampCount(S.view.count);
   S.view.count = count;
-  var padBars = (S.follow && S.view.offset === 0) ? RIGHT_PAD : 0;
-  var nSlots = count + padBars;
-  var maxOff = Math.max(0, series.length - count);
-  var offset = S.follow ? 0 : Math.max(0, Math.min(S.view.offset, maxOff));
-  S.view.offset = offset;
-  var end = series.length - offset, start = Math.max(0, end - count);
-  var vis = series.slice(start, end);
+  var defPad = defaultPadBars(count);
+  var nSlots = Math.max(2, count + defPad);
+  var seriesLen = series.length, lastIndex = seriesLen - 1, rightGap;
+  if (S.follow) rightGap = defPad;
+  else if (S.view.offset > 0) rightGap = -S.view.offset;
+  else if (typeof S.view.rightGap === "number") rightGap = S.view.rightGap;
+  else rightGap = defPad;
+  var maxFuture = Math.max(defPad, Math.round(nSlots * MAX_FUTURE_FRAC));
+  var maxHist = Math.max(0, lastIndex);
+  rightGap = Math.max(-maxHist, Math.min(maxFuture, rightGap));
+  if (S.follow) rightGap = defPad;
+  S.view.rightGap = rightGap;
+  S.view.offset = rightGap >= 0 ? 0 : -rightGap;
+  var startIndex = lastIndex - (nSlots - 1 - rightGap);
+  var visStart = Math.max(0, startIndex);
+  var visEnd = Math.min(seriesLen, startIndex + nSlots);
+  var vis = series.slice(visStart, visEnd);
   if (!vis.length) return;
+  var padBars = Math.max(0, rightGap);
+  var barMs = barSizeMs(S.tf, series);
+  var lastT = series[lastIndex].t;
   var minP = vis[0].l, maxP = vis[0].h, i, c;
   for (i = 1; i < vis.length; i++) { if (vis[i].l < minP) minP = vis[i].l; if (vis[i].h > maxP) maxP = vis[i].h; }
-  var warmup = series.slice(Math.max(0, start - 60), end);
+  var warmup = series.slice(Math.max(0, visStart - 60), visEnd);
   var warmupCloses = warmup.map(function (bar) { return bar.c; });
   var smaAll = S.showSma ? smaOf(warmupCloses, 20) : [];
   var emaAll = S.showEma ? emaOf(warmupCloses, 50) : [];
@@ -894,7 +1090,7 @@ function drawChart() {
   applyAutoScale(minP, maxP, false);
   if (S.priceScale.auto) { minP = S.autoRange.minP; maxP = S.autoRange.maxP; }
   else if (S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
-  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, vis: vis };
+  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, padFrac: padBars / nSlots, vis: vis, startIndex: startIndex, visStart: visStart, seriesLen: seriesLen, lastT: lastT, barMs: barMs, rightGap: rightGap };
   S.layout = layout;
   var yOf = function (price) { return yOfPrice(layout, price); };
   ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1; ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = CHART.axis;
@@ -905,10 +1101,14 @@ function drawChart() {
     ctx.fillText(formatPrice(SPECS[S.pair], price), w - 8, y);
   }
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  var xTicks = Math.min(6, vis.length), idx;
+  var xTicks = 6, slotI, tickSi, tickT, local;
   for (i = 0; i < xTicks; i++) {
-    idx = xTicks === 1 ? 0 : Math.round((i / (xTicks - 1)) * (vis.length - 1));
-    ctx.fillText(formatWhen(vis[idx].t), xAt(layout, idx), padT + plotH + 6);
+    slotI = Math.round((i / (xTicks - 1)) * (nSlots - 1));
+    tickSi = startIndex + slotI;
+    tickT = lastT + (tickSi - lastIndex) * barMs;
+    local = tickSi - visStart;
+    if (local >= 0 && local < vis.length) tickT = vis[local].t;
+    ctx.fillText(formatWhen(tickT), xAtSeries(layout, tickSi), padT + plotH + 6);
   }
   function strokeSeries(vals, color, yMap) {
     var started = false, v, x;
@@ -916,7 +1116,7 @@ function drawChart() {
     for (var j = 0; j < vis.length; j++) {
       v = vals[j];
       if (v === null || v === undefined) { started = false; continue; }
-      x = xAt(layout, j); y = yMap(v);
+      x = xAtSeries(layout, visStart + j); y = yMap(v);
       if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -925,7 +1125,7 @@ function drawChart() {
   if (S.showEma) strokeSeries(ema, CHART.ema, yOf);
   var spec = SPECS[S.pair], up, bodyW, y1, y2, bh, bx, x;
   for (i = 0; i < vis.length; i++) {
-    c = vis[i]; x = xAt(layout, i); up = c.c >= c.o;
+    c = vis[i]; x = xAtSeries(layout, visStart + i); up = c.c >= c.o;
     bodyW = Math.max(layout.slot >= 4 ? 3 : 2, layout.slot * 0.62);
     y1 = yOf(Math.max(c.o, c.c)); y2 = yOf(Math.min(c.o, c.c));
     bh = Math.max(2, y2 - y1); bx = x - bodyW / 2;
@@ -982,17 +1182,22 @@ function drawChart() {
     strokeSeries(rsiVals, CHART.rsi, ry);
   }
   var hv = S.hover;
-  if (hv && hv.i >= 0 && hv.i < vis.length) {
-    c = vis[hv.i]; x = xAt(layout, hv.i);
+  if (hv) {
     ctx.strokeStyle = CHART.crosshair; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.moveTo(padL, hv.y); ctx.lineTo(padL + plotW, hv.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hv.x, padT); ctx.lineTo(hv.x, padT + plotH); ctx.moveTo(padL, hv.y); ctx.lineTo(padL + plotW, hv.y); ctx.stroke();
     ctx.setLineDash([]);
-    var ohlc = formatWhen(c.t) + "  O " + formatPrice(spec, c.o) + "  H " + formatPrice(spec, c.h) + "  L " + formatPrice(spec, c.l) + "  C " + formatPrice(spec, c.c);
+    var hoverText;
+    if (hv.i >= 0 && hv.i < vis.length) {
+      c = vis[hv.i];
+      hoverText = formatWhen(c.t) + "  O " + formatPrice(spec, c.o) + "  H " + formatPrice(spec, c.h) + "  L " + formatPrice(spec, c.l) + "  C " + formatPrice(spec, c.c);
+    } else {
+      hoverText = formatWhen(timeAtX(layout, hv.x)) + "  (future)";
+    }
     ctx.font = "12px ui-monospace, Consolas, monospace";
-    tw = ctx.measureText(ohlc).width + 16;
+    tw = ctx.measureText(hoverText).width + 16;
     ctx.fillStyle = CHART.labelBg; ctx.fillRect(padL, 6, Math.min(tw, plotW), 20);
     ctx.strokeStyle = CHART.labelBorder; ctx.strokeRect(padL, 6, Math.min(tw, plotW), 20);
-    ctx.fillStyle = CHART.ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(ohlc, padL + 8, 16);
+    ctx.fillStyle = CHART.ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(hoverText, padL + 8, 16);
   }
   updateNavButtons();
   document.body.setAttribute("data-ready", "1");
@@ -1008,14 +1213,19 @@ function zoomAt(clientX, factor) {
   var f = Math.max(0, Math.min(1, isFinite(frac) ? frac : 0.5));
   if (S.follow) f = 1;
   var count = clampCount(S.view.count);
-  var anchorFromEnd = S.view.offset + (1 - f) * count;
+  var anchorSi = layout.startIndex + f * layout.nSlots - 0.5;
   var nextCount = count * factor;
   if (Math.round(nextCount) === Math.round(count) && factor !== 1) nextCount = factor < 1 ? count - 1 : count + 1;
   nextCount = clampCount(nextCount);
-  var maxOff = Math.max(0, series.length - nextCount);
-  var nextOffset = S.follow ? 0 : Math.max(0, Math.min(maxOff, Math.round(anchorFromEnd - (1 - f) * nextCount)));
-  S.view = { count: nextCount, offset: nextOffset };
-  if (nextOffset === 0 && S.follow) S.follow = true;
+  var nextPad = defaultPadBars(nextCount);
+  var nextSlots = nextCount + nextPad;
+  var nextStart = anchorSi + 0.5 - f * nextSlots;
+  var lastIndex = series.length - 1;
+  var nextGap = lastIndex - (nextStart + nextSlots - 1);
+  if (S.follow) nextGap = nextPad;
+  var wasFollow = S.follow;
+  applyRightGap(nextGap, nextCount, series.length);
+  if (wasFollow) S.follow = true;
   scheduleDraw();
 }
 
@@ -1035,7 +1245,7 @@ function renderUI() {
   var totalPnl = equity - S.startBalance;
   var pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
 
-  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · the chart follows the latest candle unless you pan back (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan";
+  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · empty space after the latest candle is for future analysis · the chart follows the latest candle unless you pan (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan · double-click a Fib for its settings";
   document.getElementById("quotes").innerHTML = "<span>" + spec.label + "</span><span><small>Bid </small>" + formatPrice(spec, q.bid) + "</span><span><small>Ask </small>" + formatPrice(spec, q.ask) + "</span><small>Spread " + spec.spreadPips.toFixed(1) + " pips · pip value " + formatUsd(pipVal) + " / lot · " + S.tf + "</small>";
   document.getElementById("chart-box").className = "chart-box" + (S.showRsi ? " rsi-on" : "");
 
@@ -1214,8 +1424,19 @@ function bindOnce() {
   document.getElementById("zoom-reset").addEventListener("click", resetZoom);
   document.getElementById("zoom-auto").addEventListener("click", setAutoScale);
   document.getElementById("jump-latest").addEventListener("click", jumpToLatest);
-  ["zoom-in", "zoom-out", "zoom-reset", "zoom-auto", "jump-latest"].forEach(function (id) {
+  document.getElementById("fib-edit").addEventListener("click", function () { openFibPanel(S.selectedId); });
+  ["zoom-in", "zoom-out", "zoom-reset", "zoom-auto", "jump-latest", "fib-edit"].forEach(function (id) {
     document.getElementById(id).addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  });
+  document.getElementById("fib-close").addEventListener("click", closeFibPanel);
+  document.getElementById("fib-panel").addEventListener("click", function (e) {
+    if (e.target.id === "fib-panel") closeFibPanel();
+  });
+  document.getElementById("fib-panel").addEventListener("change", function (e) {
+    if (e.target && e.target.getAttribute("data-fib")) applyFibPanel();
+  });
+  document.getElementById("fib-panel").addEventListener("input", function (e) {
+    if (e.target && e.target.getAttribute("data-fib")) applyFibPanel();
   });
   document.getElementById("btn-tools").addEventListener("click", function () {
     var open = document.body.classList.toggle("tools-open");
@@ -1288,7 +1509,7 @@ function bindOnce() {
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if (e.key === "Escape") { closeFibPanel(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; drawChart(); persist(); }
   });
   window.addEventListener("resize", function () { applyCompactChrome(); scheduleDraw(); });
@@ -1315,18 +1536,22 @@ function onPointerDown(e) {
     S.drag = { mode: "price", startY: p.y, minP: range.minP, maxP: range.maxP };
     return;
   }
-  if (onTimeAxis(layout, p.y)) { S.drag = { mode: "time", startX: p.x, count: S.view.count, offset: S.view.offset }; return; }
+  if (onTimeAxis(layout, p.y)) { S.drag = { mode: "time", startX: p.x, count: S.view.count, offset: S.view.offset, startGap: currentRightGap(), startIndex: layout.startIndex, nSlots: layout.nSlots }; return; }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
+  if (isTouch && S.tool === "cursor") {
+    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor" };
+    return;
+  }
   if (S.tool === "cursor") {
     var pairDrawings = S.drawings.filter(function (d) { return d.pair === S.pair; }), hit = null, i, handle;
     if (!isTouch) {
       for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle }; break; } }
     }
-    if (hit) { S.selectedId = hit.id; S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) }; scheduleDraw(); return; }
-    S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startY: p.y, startOffset: S.view.offset }; return;
+    if (hit) { S.selectedId = hit.id; S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) }; updateNavButtons(); scheduleDraw(); return; }
+    S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap() }; updateNavButtons(); return;
   }
   if (isTouch) {
-    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, pointer: "touch" };
+    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch" };
     return;
   }
   if (S.tool === "text") { S.textEdit = { x: p.x, y: p.y, a: snapTo(layout, p.x, p.y, S.magnet) }; showNote(p.x, p.y); return; }
@@ -1337,6 +1562,7 @@ function onPointerDown(e) {
   }
   S.drag = { mode: "draw", start: pt };
   S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: pt, b: pt, dir: 1 };
+  if (S.tool === "fib") S.draft.fib = cloneFibPrefs(S.fibPrefs);
   scheduleDraw();
 }
 
@@ -1352,7 +1578,18 @@ function onPointerMove(e) {
   }
   if (S.drag.mode === "pending") {
     if (Math.hypot(p.x - S.drag.startX, p.y - S.drag.startY) < 12) return;
-    S.drag = { mode: "pan", startX: S.drag.startX, startY: S.drag.startY, startOffset: S.drag.startOffset };
+    if (S.tool === "cursor" || S.drag.intent === "cursor") {
+      S.drag = { mode: "pan", startX: S.drag.startX, startY: S.drag.startY, startOffset: S.drag.startOffset, startGap: S.drag.startGap != null ? S.drag.startGap : currentRightGap() };
+    } else if (S.tool === "hline" || S.tool === "vline" || S.tool === "text") {
+      return;
+    } else {
+      pt = snapTo(layout, S.drag.startX, S.drag.startY, S.magnet);
+      S.drag = { mode: "draw", start: pt };
+      S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: pt, b: pt, dir: 1 };
+      if (S.tool === "fib") S.draft.fib = cloneFibPrefs(S.fibPrefs);
+      scheduleDraw();
+      return;
+    }
   }
   if (S.drag.mode === "price") {
     mid = (S.drag.minP + S.drag.maxP) / 2;
@@ -1365,19 +1602,19 @@ function onPointerMove(e) {
     nextCount = clampCount(S.drag.count * factor);
     if (nextCount === S.drag.count && factor !== 1) nextCount = clampCount(factor > 1 ? S.drag.count + 1 : S.drag.count - 1);
     series = S.series;
-    midFromEnd = S.drag.offset + S.drag.count / 2;
-    maxOff = Math.max(0, series.length - nextCount);
-    nextOffset = Math.max(0, Math.min(maxOff, Math.round(midFromEnd - nextCount / 2)));
-    S.view = { count: nextCount, offset: nextOffset };
-    if (nextOffset > 0) S.follow = false; else if (nextOffset === 0) S.follow = true;
+    var midSi = (S.drag.startIndex != null ? S.drag.startIndex : 0) + (S.drag.nSlots || (S.drag.count + defaultPadBars(S.drag.count))) / 2;
+    var nextPad = defaultPadBars(nextCount);
+    var nextSlots = nextCount + nextPad;
+    var nextStart = midSi - nextSlots / 2;
+    var nextGap = (series.length - 1) - (nextStart + nextSlots - 1);
+    applyRightGap(nextGap, nextCount, series.length);
     p.box.style.cursor = "ew-resize"; updateNavButtons(); scheduleDraw(); return;
   }
   if (S.drag.mode === "pan") {
     var dxBars = (p.x - S.drag.startX) / (layout.slot || 1);
-    series = S.series; maxOff = Math.max(0, series.length - S.view.count);
-    nextOffset = Math.max(0, Math.min(maxOff, Math.round(S.drag.startOffset + dxBars)));
-    S.view = { count: S.view.count, offset: nextOffset };
-    if (nextOffset > 0) S.follow = false; else S.follow = true;
+    series = S.series;
+    var startGap = S.drag.startGap != null ? S.drag.startGap : currentRightGap();
+    applyRightGap(startGap - dxBars, S.view.count, series.length);
     updateNavButtons(); scheduleDraw(); return;
   }
   pt = snapTo(layout, p.x, p.y, S.magnet);
@@ -1404,6 +1641,22 @@ function onPointerUp(e) {
   if (!drag) return;
   if (drag.mode === "pending") {
     p = e ? boxXY(e) : null;
+    if (drag.intent === "cursor" || S.tool === "cursor") {
+      var hit = hitAt(S.layout, drag.startX, drag.startY), now = Date.now(), opened = false;
+      if (hit) {
+        if (S.selectedId === hit.id && hit.kind === "fib" && S._lastFibTap && now - S._lastFibTap < 450) {
+          openFibPanel(hit.id); opened = true; S._lastFibTap = 0;
+        } else {
+          S.selectedId = hit.id;
+          S._lastFibTap = hit.kind === "fib" ? now : 0;
+        }
+        updateNavButtons(); scheduleDraw();
+        if (!opened && hit.kind === "fib" && S.selectedId === hit.id && S._fibTapOpen) { openFibPanel(hit.id); }
+        return;
+      }
+      S.selectedId = null; updateNavButtons(); scheduleDraw();
+      return;
+    }
     if (S.tool === "text") {
       S.textEdit = { x: drag.startX, y: drag.startY, a: snapTo(S.layout, drag.startX, drag.startY, S.magnet) };
       showNote(drag.startX, drag.startY);
@@ -1424,6 +1677,7 @@ function onPointerUp(e) {
     if (d.kind === "hray" || d.kind === "trend" || d.kind === "rect" || d.kind === "fib" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
       if (d.b && (d.a.t !== d.b.t || d.a.p !== d.b.p)) {
         made = { id: "d" + (S.drawId++), pair: d.pair, kind: d.kind, a: d.a, b: d.b, c: d.c, dir: d.dir };
+        if (d.kind === "fib") made.fib = cloneFibPrefs(S.fibPrefs);
         S.drawings.push(made); S.selectedId = made.id; persist();
       }
     }
@@ -1432,12 +1686,22 @@ function onPointerUp(e) {
   if (drag.mode === "move") persist();
 }
 
+function hitAt(layout, x, y) {
+  var list = S.drawings.filter(function (d) { return d.pair === S.pair; }), i, handle;
+  for (i = list.length - 1; i >= 0; i--) {
+    handle = hitDrawing(list[i], layout, x, y);
+    if (handle) return { id: list[i].id, kind: list[i].kind, handle: handle };
+  }
+  return null;
+}
 function onDblClick(e) {
-  var layout = S.layout, p;
+  var layout = S.layout, p, hit;
   if (!layout) return;
   p = boxXY(e);
+  hit = hitAt(layout, p.x, p.y);
+  if (hit && hit.kind === "fib") { S.selectedId = hit.id; openFibPanel(hit.id); return; }
   if (onPriceAxis(layout, p.x)) S.priceScale = { auto: true, minP: 0, maxP: 1 };
-  if (onTimeAxis(layout, p.y)) { S.view = { count: defaultCount(), offset: 0 }; S.follow = true; S.autoRange = null; }
+  if (onTimeAxis(layout, p.y)) { resetView(); S.autoRange = null; }
   drawChart();
 }
 
@@ -1500,6 +1764,101 @@ function applyCompactChrome() {
   if (!compact) document.body.classList.remove("tools-open");
 }
 
+function selectedFib() {
+  if (!S || !S.selectedId) return null;
+  var i, d;
+  for (i = 0; i < S.drawings.length; i++) {
+    d = S.drawings[i];
+    if (d.id === S.selectedId && d.kind === "fib") return d;
+  }
+  return null;
+}
+function closeFibPanel() {
+  var panel = document.getElementById("fib-panel");
+  if (panel) { panel.classList.remove("open"); panel.hidden = true; }
+}
+function renderFibPanel(style) {
+  var rows = document.getElementById("fib-level-rows");
+  var opts = document.getElementById("fib-opts");
+  if (!rows || !opts) return;
+  rows.innerHTML = style.levels.map(function (l, i) {
+    return "<tr>" +
+      "<td><input type='checkbox' data-fib='on-" + i + "'" + (l.on ? " checked" : "") + "></td>" +
+      "<td><input type='number' step='0.001' data-fib='val-" + i + "' value='" + l.value + "'></td>" +
+      "<td><input type='color' data-fib='color-" + i + "' value='" + l.color + "'></td>" +
+      "</tr>";
+  }).join("");
+  opts.innerHTML =
+    "<label><input type='checkbox' data-fib='extendLeft'" + (style.extendLeft ? " checked" : "") + "> Extend left</label>" +
+    "<label><input type='checkbox' data-fib='extendRight'" + (style.extendRight ? " checked" : "") + "> Extend right</label>" +
+    "<label><input type='checkbox' data-fib='reverse'" + (style.reverse ? " checked" : "") + "> Reverse</label>" +
+    "<label><input type='checkbox' data-fib='showPrices'" + (style.showPrices ? " checked" : "") + "> Show prices</label>" +
+    "<label><input type='checkbox' data-fib='background'" + (style.background ? " checked" : "") + "> Background fill</label>" +
+    "<label><input type='checkbox' data-fib='trendline'" + (style.trendline ? " checked" : "") + "> Trend line</label>" +
+    "<label class='field'>Levels as<select data-fib='levelFormat'><option value='values'" + (style.levelFormat !== "percent" ? " selected" : "") + ">Values</option><option value='percent'" + (style.levelFormat === "percent" ? " selected" : "") + ">Percent</option></select></label>" +
+    "<label class='field'>Labels<select data-fib='labels'><option value='right'" + (style.labels !== "left" ? " selected" : "") + ">Right</option><option value='left'" + (style.labels === "left" ? " selected" : "") + ">Left</option></select></label>" +
+    "<label class='field'>Line style<select data-fib='lineStyle'><option value='solid'" + (style.lineStyle === "solid" ? " selected" : "") + ">Solid</option><option value='dashed'" + (style.lineStyle === "dashed" ? " selected" : "") + ">Dashed</option><option value='dotted'" + (style.lineStyle === "dotted" ? " selected" : "") + ">Dotted</option></select></label>" +
+    "<label class='field'>Line width<select data-fib='lineWidth'>" + [1,2,3,4].map(function (n) { return "<option value='" + n + "'" + (style.lineWidth === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
+    "<label class='field'>Fill opacity (%)<input type='number' min='0' max='100' step='1' data-fib='opacity' value='" + style.opacity + "'></label>";
+}
+function readFibPanel() {
+  var style = cloneFibPrefs(S.fibPrefs), i, on, val, col, el;
+  style.levels = [];
+  for (i = 0; i < 24; i++) {
+    on = document.querySelector("[data-fib='on-" + i + "']");
+    val = document.querySelector("[data-fib='val-" + i + "']");
+    col = document.querySelector("[data-fib='color-" + i + "']");
+    if (!on || !val || !col) break;
+    style.levels.push({ on: on.checked, value: Number(val.value), color: col.value });
+  }
+  function flag(name, def) {
+    el = document.querySelector("[data-fib='" + name + "']");
+    return el ? (el.type === "checkbox" ? el.checked : el.value) : def;
+  }
+  style.extendLeft = !!flag("extendLeft", false);
+  style.extendRight = !!flag("extendRight", false);
+  style.reverse = !!flag("reverse", false);
+  style.showPrices = flag("showPrices", true) !== false && !!flag("showPrices", true);
+  style.background = !!flag("background", true);
+  style.trendline = !!flag("trendline", true);
+  style.levelFormat = flag("levelFormat", "values") === "percent" ? "percent" : "values";
+  style.labels = flag("labels", "right") === "left" ? "left" : "right";
+  style.lineStyle = flag("lineStyle", "solid");
+  style.lineWidth = Number(flag("lineWidth", 1));
+  style.opacity = Number(flag("opacity", 20));
+  return cloneFibPrefs(style);
+}
+function applyFibPanel() {
+  var style = readFibPanel(), d = selectedFib();
+  S.fibPrefs = cloneFibPrefs(style);
+  if (d) {
+    S.drawings = S.drawings.map(function (x) {
+      if (x.id !== d.id) return x;
+      var n = { id: x.id, pair: x.pair, kind: x.kind, a: x.a, b: x.b, c: x.c, dir: x.dir, text: x.text, fib: cloneFibPrefs(style) };
+      return n;
+    });
+  }
+  persist();
+  scheduleDraw();
+}
+function openFibPanel(id) {
+  var d, style, panel;
+  if (id) {
+    S.selectedId = id;
+    d = selectedFib();
+  } else d = selectedFib();
+  if (!d) return;
+  if (!d.fib) d.fib = cloneFibPrefs(S.fibPrefs);
+  style = fibStyle(d);
+  panel = document.getElementById("fib-panel");
+  if (!panel) return;
+  renderFibPanel(style);
+  panel.hidden = false;
+  panel.classList.add("open");
+  updateNavButtons();
+  scheduleDraw();
+}
+
 function boot() {
   var saved = loadSaved();
   var seed = saved && saved.seed ? saved.seed : Math.floor(Math.random() * 900000) + 100000;
@@ -1525,7 +1884,8 @@ function boot() {
     drawings: saved && saved.drawings ? saved.drawings : [],
     nextId: saved && saved.nextId ? saved.nextId : 1,
     drawId: saved && saved.drawId ? saved.drawId : 1,
-    view: { count: defaultCount(), offset: 0 }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
+    fibPrefs: cloneFibPrefs(saved && saved.fibPrefs),
+    view: { count: defaultCount(), offset: 0, rightGap: defaultPadBars(defaultCount()) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
     autoRange: { minP: 0, maxP: 1 }, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
   };
