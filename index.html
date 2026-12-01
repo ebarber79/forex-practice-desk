@@ -122,6 +122,96 @@
     .fib-panel { align-items: stretch; padding: 0; }
     .fib-panel-inner { width: 100%; max-height: 100%; border-radius: 0; }
   }
+
+  .tools-toggle, .tools { display: none !important; }
+  #quick-trade { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+  #tv-toolbar {
+    position: absolute; z-index: 12; left: 8px; top: 8px;
+    display: flex; flex-direction: column; align-items: stretch;
+    background: #fff; border: 1px solid #d0d0d0; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.14); padding: 4px; user-select: none;
+    touch-action: none; color: #111;
+    max-height: calc(100% - 4px); max-width: calc(100% - 4px);
+    overflow-x: hidden; overflow-y: auto;
+  }
+  #tv-toolbar.horizontal { overflow-x: auto; overflow-y: hidden; }
+  #tv-toolbar.collapsed { max-height: none; max-width: none; overflow: visible; }
+  #tv-toolbar.horizontal { flex-direction: row; align-items: center; }
+  #tv-toolbar.collapsed { padding: 2px; }
+  #tv-toolbar.collapsed .tv-body, #tv-toolbar.collapsed .tv-actions, #tv-toolbar.collapsed .tv-sep, #tv-toolbar.collapsed #del-confirm { display: none !important; }
+  .tv-chrome { display: flex; flex-direction: column; align-items: center; }
+  #tv-toolbar.horizontal .tv-chrome { flex-direction: row; }
+  .tv-grip { cursor: grab; display: flex; align-items: center; justify-content: center; height: 18px; min-width: 18px; color: #888; letter-spacing: 1px; font-size: 11px; touch-action: none; }
+  #tv-toolbar.horizontal .tv-grip { width: 18px; height: auto; writing-mode: vertical-lr; }
+  .tv-grip:active { cursor: grabbing; }
+  .tv-body, .tv-actions { display: flex; flex-direction: column; gap: 2px; }
+  #tv-toolbar.horizontal .tv-body, #tv-toolbar.horizontal .tv-actions { flex-direction: row; }
+  .tv-group { position: relative; display: flex; }
+  .tv-btn, .tv-caret, .tv-icon {
+    background: #fff; color: #111; border: 0; border-radius: 6px;
+    width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .tv-btn:hover, .tv-caret:hover, .tv-icon:hover { background: #f2f2f2; }
+  .tv-btn.active { background: #e8f1fb; box-shadow: inset 0 0 0 1px #0d47a1; }
+  .tv-btn svg, .tv-icon svg, .tv-caret svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .tv-group.has-flyout .tv-btn { width: 26px; border-radius: 6px 0 0 6px; }
+  .tv-caret { width: 14px; height: 34px; border-radius: 0 6px 6px 0; color: #555; }
+  #tv-toolbar.horizontal .tv-group.has-flyout .tv-btn { width: 26px; }
+  .tv-flyout {
+    display: none; position: absolute; z-index: 14; left: calc(100% + 6px); top: 0;
+    background: #fff; border: 1px solid #d0d0d0; border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.16); padding: 4px; min-width: 160px;
+  }
+  #tv-toolbar.horizontal .tv-flyout { left: 0; top: calc(100% + 6px); }
+  .tv-flyout.open { display: flex; flex-direction: column; gap: 2px; }
+  .tv-flyout button { width: 100%; justify-content: flex-start; gap: 8px; height: 34px; padding: 0 8px; border: 0; background: #fff; border-radius: 6px; color: #111; font-size: 13px; }
+  .tv-flyout button:hover, .tv-flyout button.active { background: #e8f1fb; }
+  .tv-sep { height: 1px; background: #e6e6e6; margin: 4px 2px; }
+  #tv-toolbar.horizontal .tv-sep { width: 1px; height: 24px; margin: 0 4px; }
+  #tb-collapse, #tb-orient, #tb-reset, #tb-more { width: 34px; height: 28px; }
+  #ctx-bar {
+    display: none; position: absolute; z-index: 13; gap: 4px; align-items: center;
+    background: #fff; border: 1px solid #d0d0d0; border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.14); padding: 4px 6px; touch-action: none;
+  }
+  #ctx-bar.show { display: flex; }
+  #ctx-bar input[type="color"] { width: 28px; height: 28px; padding: 0; border: 1px solid #ccc; background: #fff; border-radius: 4px; }
+  #ctx-bar select { height: 28px; border: 1px solid #ccc; border-radius: 4px; background: #fff; font-size: 12px; }
+  #ctx-bar button { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  #tool-anchors { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  #fib-panel {
+    display: none; position: fixed; z-index: 22; left: 50%; top: 12%;
+    width: min(520px, calc(100vw - 16px)); max-height: min(80vh, 720px);
+    overflow: auto; background: #fff; color: #111; border: 1px solid #111;
+    border-radius: 10px; padding: 12px 14px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+    align-items: stretch; justify-content: unset; inset: auto;
+  }
+  #fib-panel.open, #fib-panel.open[hidden] { display: block !important; }
+  #fib-panel .fib-panel-inner { border: 0; box-shadow: none; width: 100%; max-height: none; padding: 0; overflow: visible; background: transparent; }
+  .fib-head { cursor: grab; touch-action: none; }
+  .fib-head:active { cursor: grabbing; }
+  #del-confirm {
+    display: none; position: absolute; z-index: 15; left: calc(100% + 6px); bottom: 0;
+    background: #fff; border: 1px solid #d0d0d0; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.16);
+    padding: 10px; width: 200px; font-size: 13px;
+  }
+  #tv-toolbar.horizontal #del-confirm { left: 0; bottom: auto; top: calc(100% + 6px); }
+  #del-confirm.open { display: block; }
+  #del-confirm p { margin: 0 0 8px; color: #111; }
+  #del-confirm .row { margin: 0; }
+  @media (max-width: 700px) {
+    .page > p, #chart-sec > h2, #chart-caption, .banner { display: none; }
+    h1 { font-size: 1.15rem; margin: 0 10px 4px; }
+    #ctrl-row, #ind-row, #quotes, #quick-trade { margin-left: 10px; margin-right: 10px; }
+    #quick-trade button { min-height: 44px; }
+    .tv-btn, .tv-icon { width: 40px; height: 40px; }
+    .tv-group.has-flyout .tv-btn { width: 30px; }
+    .tv-caret { width: 16px; height: 40px; }
+    #tb-collapse, #tb-orient, #tb-reset, #tb-more { width: 40px; height: 36px; }
+    .chart-box { height: min(64vh, calc(100dvh - 210px)); }
+    #fib-panel { top: 8%; left: 8px; right: 8px; width: auto; transform: none; }
+  }
   @media (max-width: 900px) and (orientation: landscape) {
     .page { padding: 4px 0; }
     h1 { font-size: 1.15rem; margin: 0 8px 4px; }
@@ -144,11 +234,33 @@
     <div class="row" id="ctrl-row"></div>
     <div class="row" id="ind-row"></div>
     <div class="quotes" id="quotes"></div>
-    <button type="button" class="tools-toggle" id="btn-tools" aria-expanded="false" aria-controls="tools">Tools</button>
+    <div class="row" id="quick-trade">
+      <button type="button" class="primary" id="btn-buy">Buy</button>
+      <button type="button" id="btn-sell">Sell</button>
+    </div>
+    <button type="button" class="tools-toggle" id="btn-tools" aria-expanded="false" aria-controls="tv-toolbar">Tools</button>
     <div class="workspace">
-      <div class="tools" id="tools"></div>
+      <div class="tools" id="tools" hidden></div>
       <div class="chart-box" id="chart-box">
         <canvas id="chart"></canvas>
+        <div id="tv-toolbar" class="vertical" aria-label="Drawing tools">
+          <div class="tv-chrome">
+            <div class="tv-grip" id="tv-grip" title="Drag to move">⠿</div>
+            <button type="button" class="tv-icon" id="tb-collapse" title="Collapse or expand tools"></button>
+          </div>
+          <div class="tv-body" id="tv-body"></div>
+          <div class="tv-sep"></div>
+          <div class="tv-actions" id="tv-actions"></div>
+          <div id="del-confirm">
+            <p>Delete all drawings on this pair?</p>
+            <div class="row">
+              <button type="button" class="danger" id="btn-del-confirm">Delete all</button>
+              <button type="button" id="btn-del-cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div id="ctx-bar" aria-label="Drawing settings"></div>
+        <div id="tool-anchors"></div>
         <div class="zoom-btns">
           <button type="button" id="zoom-in" title="Zoom in">+</button>
           <button type="button" id="zoom-out" title="Zoom out">−</button>
@@ -178,8 +290,6 @@
     <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread.</p>
     <div class="row" id="ticket-row"></div>
     <div class="row">
-      <button type="button" class="primary" id="btn-buy">Buy</button>
-      <button type="button" id="btn-sell">Sell</button>
       <button type="button" id="btn-reset-acct">Reset account</button>
     </div>
     <p class="caption" id="ticket-help"></p>
@@ -214,8 +324,9 @@
       <h2 id="fib-title">Fibonacci retracement</h2>
       <button type="button" id="fib-close">Close</button>
     </div>
-    <p class="caption">Levels and style apply to this drawing and become the default for the next Fib you draw.</p>
-    <table class="fib-levels">
+    <p class="caption" id="draw-settings-cap">Settings apply to this drawing and become the default for the next one of this type.</p>
+    <div id="draw-style-opts" class="fib-opts"></div>
+    <table class="fib-levels" id="fib-levels-table">
       <thead><tr><th>On</th><th>Level</th><th>Color</th></tr></thead>
       <tbody id="fib-level-rows"></tbody>
     </table>
@@ -256,15 +367,37 @@ var SPEED_MUL = { "0.5x": 0.5, "1x": 1, "5x": 5, "20x": 20, "100x": 100 };
 var TOOLS = [
   { id: "cursor", label: "Cursor", title: "Crosshair and drag to pan" },
   { id: "trend", label: "Trend", title: "Trend line" },
+  { id: "ray", label: "Ray", title: "Ray" },
   { id: "hline", label: "H-Line", title: "Horizontal line" },
   { id: "hray", label: "H-Ray", title: "Horizontal ray" },
   { id: "vline", label: "V-Line", title: "Vertical line" },
   { id: "rect", label: "Rect", title: "Rectangle" },
   { id: "fib", label: "Fib", title: "Fibonacci retracement" },
+  { id: "fibext", label: "Fib Ext", title: "Fibonacci extension" },
   { id: "measure", label: "Measure", title: "Price, pips, percent, bars, and time" },
   { id: "long", label: "Long", title: "Long position (entry, stop, target)" },
   { id: "short", label: "Short", title: "Short position (entry, stop, target)" },
   { id: "text", label: "Text", title: "Text note" }
+];
+var TOOL_GROUPS = [
+  { id: "cursor", tools: ["cursor"] },
+  { id: "lines", tools: ["trend", "ray", "hline", "hray", "vline"] },
+  { id: "fibs", tools: ["fib", "fibext"] },
+  { id: "measure", tools: ["measure"] },
+  { id: "rect", tools: ["rect"] },
+  { id: "text", tools: ["text"] },
+  { id: "pos", tools: ["long", "short"] }
+];
+var FIB_EXT_DEFAULT_LEVELS = [
+  { value: 0, on: false, color: "#787B86" },
+  { value: 0.618, on: true, color: "#089981" },
+  { value: 1, on: true, color: "#787B86" },
+  { value: 1.272, on: true, color: "#FF9800" },
+  { value: 1.618, on: true, color: "#F23645" },
+  { value: 2, on: true, color: "#2962FF" },
+  { value: 2.618, on: true, color: "#9C27B0" },
+  { value: 3.618, on: false, color: "#E91E63" },
+  { value: 4.236, on: false, color: "#795548" }
 ];
 var TICK_MS = 280, TICKS_PER_BAR = 12, SECS_PER_TICK = 5;
 var DAY_MS = 86400000, WEEK_MS = 7 * DAY_MS, WEEK_ALIGN = Date.UTC(2010, 0, 4);
@@ -675,7 +808,114 @@ function cloneFibPrefs(src) {
   d.lineStyle = src.lineStyle === "dashed" || src.lineStyle === "dotted" ? src.lineStyle : "solid";
   return d;
 }
-function fibStyle(d) { return cloneFibPrefs(d && d.fib ? d.fib : (S && S.fibPrefs)); }
+function defaultFibExtPrefs() {
+  var d = defaultFibPrefs();
+  d.levels = FIB_EXT_DEFAULT_LEVELS.map(function (l) { return { value: l.value, on: l.on, color: l.color }; });
+  return d;
+}
+function isFibKind(kind) { return kind === "fib" || kind === "fibext"; }
+function fibStyle(d) {
+  var fallback = (d && d.kind === "fibext") ? (S && S.fibExtPrefs) : (S && S.fibPrefs);
+  return cloneFibPrefs(d && d.fib ? d.fib : fallback);
+}
+function defaultDrawStyle() {
+  return { color: "#2962FF", lineWidth: 1, lineStyle: "solid", extendLeft: false, extendRight: false, showLabel: true, fill: true, fillOpacity: 20, locked: false };
+}
+function cloneDrawStyle(src) {
+  var d = defaultDrawStyle();
+  if (!src) return d;
+  if (typeof src.color === "string" && src.color) d.color = src.color;
+  d.lineWidth = isFinite(Number(src.lineWidth)) ? Math.max(1, Math.min(4, Number(src.lineWidth))) : 1;
+  d.lineStyle = src.lineStyle === "dashed" || src.lineStyle === "dotted" ? src.lineStyle : "solid";
+  d.extendLeft = !!src.extendLeft;
+  d.extendRight = !!src.extendRight;
+  d.showLabel = src.showLabel !== false;
+  d.fill = src.fill !== false;
+  d.fillOpacity = isFinite(Number(src.fillOpacity)) ? Math.max(0, Math.min(100, Number(src.fillOpacity))) : 20;
+  d.locked = !!src.locked;
+  return d;
+}
+function styleOf(d) { return cloneDrawStyle(d && d.style); }
+function isLocked(d) { return !!(d && (d.locked || (S && S.lockAll))); }
+function newDraft(kind, a, b) {
+  var d = { id: "draft", pair: S.pair, kind: kind, a: a, b: b, dir: b && a && (b.t >= a.t) ? 1 : -1, style: defaultDrawStyle() };
+  if (isFibKind(kind)) d.fib = cloneFibPrefs(kind === "fibext" ? S.fibExtPrefs : S.fibPrefs);
+  return d;
+}
+function finishDrawing(d) {
+  var made = { id: "d" + (S.drawId++), pair: d.pair, kind: d.kind, a: d.a, b: d.b, c: d.c, dir: d.dir, style: styleOf(d), locked: !!d.locked, text: d.text };
+  if (isFibKind(d.kind)) made.fib = cloneFibPrefs(d.fib || (d.kind === "fibext" ? S.fibExtPrefs : S.fibPrefs));
+  return made;
+}
+function defaultToolbar() { return { x: 8, y: 8, orient: "vertical", collapsed: false }; }
+function cloneToolbar(src) {
+  var d = defaultToolbar();
+  if (!src) return d;
+  if (isFinite(Number(src.x))) d.x = Number(src.x);
+  if (isFinite(Number(src.y))) d.y = Number(src.y);
+  d.orient = src.orient === "horizontal" ? "horizontal" : "vertical";
+  d.collapsed = !!src.collapsed;
+  return d;
+}
+function defaultLastTools() { return { cursor: "cursor", lines: "trend", fibs: "fib", measure: "measure", rect: "rect", text: "text", pos: "long" }; }
+function groupOfTool(id) {
+  var i, g;
+  for (i = 0; i < TOOL_GROUPS.length; i++) {
+    g = TOOL_GROUPS[i];
+    if (g.tools.indexOf(id) >= 0) return g.id;
+  }
+  return null;
+}
+function toolMeta(id) {
+  var i, t;
+  for (i = 0; i < TOOLS.length; i++) if (TOOLS[i].id === id) return TOOLS[i];
+  return { id: id, label: id, title: id };
+}
+function iconSvg(id) {
+  var paths = {
+    cursor: '<path d="M5 3 L5 17 L9 13 L12 18 L14 17 L11 12 L16 12 Z" fill="currentColor" stroke="none"/>',
+    trend: '<path d="M4 16 L16 5"/>',
+    ray: '<path d="M4 16 L12 8"/><path d="M12 8 L18 4"/>',
+    hline: '<path d="M3 10 H17"/>',
+    hray: '<path d="M7 10 H17"/><circle cx="7" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
+    vline: '<path d="M10 3 V17"/>',
+    rect: '<rect x="4" y="5" width="12" height="10"/>',
+    fib: '<path d="M4 16 L16 4"/><path d="M4 13 H16"/><path d="M4 10 H16"/><path d="M4 7 H16"/>',
+    fibext: '<path d="M4 16 L10 8"/><path d="M10 8 H17"/><path d="M10 11 H17"/><path d="M10 5 H17"/>',
+    measure: '<path d="M5 15 L15 5"/><path d="M5 15 V12"/><path d="M15 5 H12"/>',
+    long: '<path d="M10 16 V6"/><path d="M7 9 L10 5 L13 9"/>',
+    short: '<path d="M10 4 V14"/><path d="M7 11 L10 15 L13 11"/>',
+    text: '<path d="M5 6 H15"/><path d="M10 6 V16"/>',
+    magnet: '<path d="M6 4 V11 A4 4 0 0 0 14 11 V4"/><path d="M6 4 H8 M12 4 H14"/>',
+    lock: '<rect x="6" y="9" width="8" height="7" rx="1"/><path d="M8 9 V7 A2 2 0 0 1 12 7 V9"/>',
+    hide: '<path d="M3 10 Q10 4 17 10 Q10 16 3 10 Z"/><circle cx="10" cy="10" r="2"/>',
+    trash: '<path d="M6 7 H14 L13 16 H7 Z"/><path d="M5 7 H15"/><path d="M8 4 H12"/>',
+    cog: '<circle cx="10" cy="10" r="2.2"/><path d="M10 3 V5 M10 15 V17 M3 10 H5 M15 10 H17 M5.2 5.2 L6.6 6.6 M13.4 13.4 L14.8 14.8 M14.8 5.2 L13.4 6.6 M6.6 13.4 L5.2 14.8"/>',
+    orient: '<path d="M5 6 H15 M5 10 H12 M5 14 H15"/>',
+    collapse: '<path d="M6 10 H14"/>',
+    reset: '<path d="M6 7 A5 5 0 1 0 10 5"/><path d="M6 7 H9 M6 7 V4"/>'
+  };
+  return '<svg viewBox="0 0 20 20" aria-hidden="true">' + (paths[id] || paths.trend) + "</svg>";
+}
+function extendThru(layout, xa, ya, xb, yb, mode) {
+  var dx = xb - xa, dy = yb - ya, ts = [], t, i, x, y, bestLo = 0, bestHi = 1, L = layout;
+  if (dx === 0 && dy === 0) return { x1: xa, y1: ya, x2: xb, y2: yb };
+  function add(tt) { if (isFinite(tt)) ts.push(tt); }
+  if (dx !== 0) { add((L.padL - xa) / dx); add((L.padL + L.plotW - xa) / dx); }
+  if (dy !== 0) { add((L.padT - ya) / dy); add((L.padT + L.plotH - ya) / dy); }
+  for (i = 0; i < ts.length; i++) {
+    t = ts[i]; x = xa + dx * t; y = ya + dy * t;
+    if (x >= L.padL - 1 && x <= L.padL + L.plotW + 1 && y >= L.padT - 1 && y <= L.padT + L.plotH + 1) {
+      if (t < bestLo) bestLo = t;
+      if (t > bestHi) bestHi = t;
+    }
+  }
+  if (mode === "ray") { bestLo = 0; }
+  else if (mode === "right") { bestLo = 0; }
+  else if (mode === "left") { bestHi = 1; }
+  else if (mode === "none") { bestLo = 0; bestHi = 1; }
+  return { x1: xa + dx * bestLo, y1: ya + dy * bestLo, x2: xa + dx * bestHi, y2: ya + dy * bestHi };
+}
 function fibDash(style) {
   if (style === "dashed") return [7, 5];
   if (style === "dotted") return [2, 3];
@@ -729,14 +969,25 @@ function hitDrawing(d, layout, x, y) {
   if (d.kind === "text") return Math.hypot(x - xa, y - ya) <= 16 ? "body" : null;
   if (!d.b) return null;
   xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
-  if (d.kind === "trend") return distToSeg(x, y, xa, ya, xb, yb) <= 7 ? "body" : null;
+  if (d.kind === "trend" || d.kind === "ray") {
+    if (d.kind === "ray") {
+      var rr = extendThru(layout, xa, ya, xb, yb, "ray");
+      return distToSeg(x, y, rr.x1, rr.y1, rr.x2, rr.y2) <= 7 ? "body" : null;
+    }
+    var stt = styleOf(d), ext;
+    if (stt.extendLeft || stt.extendRight) {
+      ext = extendThru(layout, xa, ya, xb, yb, (stt.extendLeft && stt.extendRight) ? "both" : (stt.extendRight ? "right" : "left"));
+      return distToSeg(x, y, ext.x1, ext.y1, ext.x2, ext.y2) <= 7 ? "body" : null;
+    }
+    return distToSeg(x, y, xa, ya, xb, yb) <= 7 ? "body" : null;
+  }
   if (d.kind === "rect" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
     lft = Math.min(xa, xb) - 4; rgt = Math.max(xa, xb) + 4;
     top = Math.min(ya, yb) - 4; bot = Math.max(ya, d.c ? yOfPrice(layout, d.c.p) : yb) + 4;
     if (x >= lft && x <= rgt && y >= top && y <= bot) return "body";
     return null;
   }
-  if (d.kind === "fib") {
+  if (isFibKind(d.kind)) {
     var st = fibStyle(d), xr = fibXRange(layout, d, st), lvList = st.levels, li;
     if (st.trendline && distToSeg(x, y, xa, ya, xb, yb) <= 7) return "body";
     if (x < xr.x0 - 6 || x > xr.x1 + 6) return null;
@@ -750,7 +1001,7 @@ function hitDrawing(d, layout, x, y) {
   return null;
 }
 function moveDrawing(d, handle, pt, dt, dp) {
-  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined };
+  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined, style: d.style ? cloneDrawStyle(d.style) : undefined, locked: !!d.locked };
   if (handle === "body") {
     n.a = { t: n.a.t + dt, p: n.a.p + dp };
     if (n.b) n.b = { t: n.b.t + dt, p: n.b.p + dp };
@@ -783,34 +1034,42 @@ function fillLabel(ctx, x, y, lines) {
   for (i = 0; i < lines.length; i++) ctx.fillText(lines[i], bx + 6, by + 4 + i * 14);
 }
 function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pipVal) {
-  var di, d, selected, col, xa, ya, xb, yb, ySl, yTp, lft, wid, lv, p, y, i, pts, h, tw, label, dir;
+  var di, d, selected, col, xa, ya, xb, yb, ySl, yTp, lft, wid, lv, p, y, i, pts, h, tw, label, dir, sty, ext;
+  if (S && S.hideDrawings) return;
   for (di = 0; di < drawings.length; di++) {
-    d = drawings[di]; selected = d.id === selectedId; col = selected ? CHART.selected : CHART.drawing;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = selected ? 1.6 : 1; ctx.setLineDash([]);
+    d = drawings[di]; selected = d.id === selectedId; sty = styleOf(d);
+    col = selected ? CHART.selected : (sty.color || CHART.drawing);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = selected ? Math.max(1.6, sty.lineWidth) : sty.lineWidth; ctx.setLineDash(fibDash(sty.lineStyle));
     xa = xOfTime(layout, d.a.t); ya = yOfPrice(layout, d.a.p);
     if (d.kind === "hline" || d.kind === "hray") {
       ctx.beginPath();
       if (d.kind === "hline") { ctx.moveTo(layout.padL, ya); ctx.lineTo(layout.padL + layout.plotW, ya); }
       else { dir = d.dir || 1; ctx.moveTo(xa, ya); ctx.lineTo(dir === 1 ? layout.padL + layout.plotW : layout.padL, ya); }
       ctx.stroke();
-      ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
-      ctx.fillText(formatPrice(spec, d.a.p), layout.padL + 4, ya - 2);
+      if (sty.showLabel) {
+        ctx.setLineDash([]); ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillStyle = col; ctx.fillText(formatPrice(spec, d.a.p), layout.padL + 4, ya - 2);
+      }
     } else if (d.kind === "vline") {
       ctx.beginPath(); ctx.moveTo(xa, layout.padT); ctx.lineTo(xa, layout.padT + layout.plotH); ctx.stroke();
     } else if (d.kind === "text") {
+      ctx.setLineDash([]);
       ctx.font = "13px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
       label = d.text || ""; tw = ctx.measureText(label).width + 8;
       ctx.fillStyle = CHART.labelBg; ctx.fillRect(xa, ya - 16, tw, 16);
-      ctx.strokeStyle = CHART.line; ctx.strokeRect(xa, ya - 16, tw, 16);
-      ctx.fillStyle = CHART.ink; ctx.fillText(label, xa + 4, ya - 2);
-    } else if (d.b && d.kind === "trend") {
-      ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xOfTime(layout, d.b.t), yOfPrice(layout, d.b.p)); ctx.stroke();
+      ctx.strokeStyle = col; ctx.strokeRect(xa, ya - 16, tw, 16);
+      ctx.fillStyle = col; ctx.fillText(label, xa + 4, ya - 2);
+    } else if (d.b && (d.kind === "trend" || d.kind === "ray")) {
+      xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
+      if (d.kind === "ray") ext = extendThru(layout, xa, ya, xb, yb, "ray");
+      else if (sty.extendLeft || sty.extendRight) ext = extendThru(layout, xa, ya, xb, yb, (sty.extendLeft && sty.extendRight) ? "both" : (sty.extendRight ? "right" : "left"));
+      else ext = { x1: xa, y1: ya, x2: xb, y2: yb };
+      ctx.beginPath(); ctx.moveTo(ext.x1, ext.y1); ctx.lineTo(ext.x2, ext.y2); ctx.stroke();
     } else if (d.b && d.kind === "rect") {
       xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
-      ctx.fillStyle = CHART.measureFill; ctx.strokeStyle = col;
-      ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
-      ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
-    } else if (d.b && d.kind === "fib") {
+      if (sty.fill) { ctx.fillStyle = hexToRgba(sty.color || col, sty.fillOpacity / 100); ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya)); }
+      ctx.strokeStyle = col; ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+    } else if (d.b && isFibKind(d.kind)) {
       var st = fibStyle(d), xr = fibXRange(layout, d, st), lvList = st.levels, onLv = [], alpha, yi, yj, lx;
       xb = xr.xb; yb = yOfPrice(layout, d.b.p);
       for (i = 0; i < lvList.length; i++) if (lvList[i].on) onLv.push(lvList[i]);
@@ -845,11 +1104,10 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       ctx.textAlign = "left";
     } else if (d.b && d.kind === "measure") {
       xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
-      ctx.fillStyle = CHART.measureFill; ctx.strokeStyle = col;
-      ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa) || 1, Math.abs(yb - ya) || 1);
-      ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa) || 1, Math.abs(yb - ya) || 1);
+      if (sty.fill) { ctx.fillStyle = hexToRgba(sty.color || col, sty.fillOpacity / 100); ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa) || 1, Math.abs(yb - ya) || 1); }
+      ctx.strokeStyle = col; ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa) || 1, Math.abs(yb - ya) || 1);
       ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
-      fillLabel(ctx, Math.min(xa, xb), Math.min(ya, yb), measureLabel(spec, series, d.a, d.b));
+      if (sty.showLabel) fillLabel(ctx, Math.min(xa, xb), Math.min(ya, yb), measureLabel(spec, series, d.a, d.b));
     } else if (d.b && d.c && (d.kind === "long" || d.kind === "short")) {
       xb = xOfTime(layout, d.b.t); ySl = yOfPrice(layout, d.b.p); yTp = yOfPrice(layout, d.c.p);
       lft = Math.min(xa, xb); wid = Math.abs(xb - xa) || 40;
@@ -858,10 +1116,11 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       ctx.strokeStyle = CHART.sl; ctx.strokeRect(lft, Math.min(ya, ySl), wid, Math.abs(ySl - ya) || 1);
       ctx.strokeStyle = CHART.tp; ctx.strokeRect(lft, Math.min(ya, yTp), wid, Math.abs(yTp - ya) || 1);
       ctx.strokeStyle = CHART.entry; ctx.beginPath(); ctx.moveTo(lft, ya); ctx.lineTo(lft + wid, ya); ctx.stroke();
-      fillLabel(ctx, lft, Math.min(ya, ySl, yTp), positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p));
+      if (sty.showLabel) fillLabel(ctx, lft, Math.min(ya, ySl, yTp), positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p));
     }
-    if (selected) {
-      ctx.fillStyle = CHART.handle; ctx.strokeStyle = CHART.handleBorder;
+    ctx.setLineDash([]);
+    if (selected && !(S && S.hideDrawings)) {
+      ctx.fillStyle = CHART.handle; ctx.strokeStyle = CHART.handleBorder; ctx.lineWidth = 1;
       pts = handlePts(d, layout);
       for (i = 0; i < pts.length; i++) { h = pts[i]; ctx.fillRect(h.x - 4, h.y - 4, 8, 8); ctx.strokeRect(h.x - 4, h.y - 4, 8, 8); }
     }
@@ -879,6 +1138,11 @@ function persist() {
     showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, magnet: S.magnet, favorites: S.favorites.slice(),
     nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing,
     fibPrefs: cloneFibPrefs(S.fibPrefs),
+    fibExtPrefs: cloneFibPrefs(S.fibExtPrefs),
+    toolbar: cloneToolbar(S.toolbar),
+    lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
+    hideDrawings: !!S.hideDrawings,
+    lockAll: !!S.lockAll,
     sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar }
   });
 }
@@ -1009,10 +1273,11 @@ function updateNavButtons() {
     else autoBtn.classList.remove("active");
   }
   if (fibBtn) {
-    sel = S && S.selectedId && S.drawings ? S.drawings.filter(function (d) { return d.id === S.selectedId && d.kind === "fib"; })[0] : null;
+    sel = S && S.selectedId && S.drawings ? S.drawings.filter(function (d) { return d.id === S.selectedId && isFibKind(d.kind); })[0] : null;
     if (sel) fibBtn.classList.add("show");
     else fibBtn.classList.remove("show");
   }
+  updateContextBar();
 }
 function scheduleDraw() {
   if (drawPending) return;
@@ -1341,14 +1606,7 @@ function initControls() {
     "<label class='field'>Starting balance<input type='number' id='inp-start' value='" + S.startDraft + "'></label>";
   document.getElementById("inp-lev").value = String(S.leverage);
 
-  var tools = document.getElementById("tools");
-  tools.innerHTML = TOOLS.map(function (t) {
-    return "<button type='button' title='" + t.title + "' data-tool='" + t.id + "' class='" + (S.tool === t.id ? "active" : "") + "'>" + t.label + "</button>";
-  }).join("") +
-    "<button type='button' id='btn-magnet' class='" + (S.magnet ? "active" : "") + "' title='Snap to candle open, high, low, or close'>Magnet" + (S.magnet ? " on" : "") + "</button>" +
-    "<button type='button' class='danger' id='btn-del' title='Delete selected drawing'>Delete</button>" +
-    "<button type='button' class='danger' id='btn-clear' title='Clear drawings on this pair'>Clear</button>" +
-    "<button type='button' id='btn-reset-zoom' title='Reset zoom and pan'>Reset zoom</button>";
+  renderToolbar();
 }
 
 function bindOnce() {
@@ -1401,14 +1659,42 @@ function bindOnce() {
     var id = e.target.getAttribute && e.target.getAttribute("data-close");
     if (id) closeOne(id);
   });
-  document.getElementById("tools").addEventListener("click", function (e) {
-    var t = e.target, tool = t.getAttribute && t.getAttribute("data-tool");
-    if (tool) { S.tool = tool; initControls(); }
-    if (t.id === "btn-magnet") { S.magnet = !S.magnet; initControls(); persist(); }
-    if (t.id === "btn-del" && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; drawChart(); persist(); }
-    if (t.id === "btn-clear") { S.drawings = S.drawings.filter(function (d) { return d.pair !== S.pair; }); S.selectedId = null; drawChart(); persist(); }
+  function onToolClick(e) {
+    var t = e.target.closest("button") || e.target, tool, fly, grp, conf;
+    if (!t) return;
+    tool = t.getAttribute && t.getAttribute("data-tool");
+    fly = t.getAttribute && t.getAttribute("data-flyout");
+    if (fly) {
+      e.stopPropagation();
+      grp = document.getElementById("fly-" + fly);
+      closeFlyouts();
+      if (grp) grp.classList.toggle("open");
+      return;
+    }
+    if (tool) { e.stopPropagation(); setTool(tool); return; }
+    if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
+    if (t.id === "btn-lock-all") { S.lockAll = !S.lockAll; renderToolbar(); updateContextBar(); persist(); }
+    if (t.id === "btn-hide-all") { S.hideDrawings = !S.hideDrawings; renderToolbar(); scheduleDraw(); updateNavButtons(); persist(); }
+    if (t.id === "btn-del" && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; closeFibPanel(); drawChart(); renderToolbar(); persist(); }
+    if (t.id === "btn-clear") {
+      e.stopPropagation();
+      conf = document.getElementById("del-confirm");
+      if (conf) conf.classList.toggle("open");
+    }
+    if (t.id === "btn-del-confirm") {
+      S.drawings = S.drawings.filter(function (d) { return d.pair !== S.pair; });
+      S.selectedId = null; closeFibPanel(); closeFlyouts(); drawChart(); renderToolbar(); persist();
+    }
+    if (t.id === "btn-del-cancel") closeFlyouts();
+    if (t.id === "tb-orient") { S.toolbar.orient = S.toolbar.orient === "horizontal" ? "vertical" : "horizontal"; applyToolbarPos(); clampToolbar(); persist(); }
+    if (t.id === "tb-reset") resetToolbar();
+    if (t.id === "tb-collapse") { S.toolbar.collapsed = !S.toolbar.collapsed; applyToolbarPos(); clampToolbar(); persist(); }
     if (t.id === "btn-reset-zoom") resetZoom();
-  });
+  }
+  var toolsEl = document.getElementById("tools");
+  if (toolsEl) toolsEl.addEventListener("click", onToolClick);
+  document.getElementById("tv-toolbar").addEventListener("click", onToolClick);
+  document.getElementById("tool-anchors").addEventListener("click", onToolClick);
   document.getElementById("zoom-in").addEventListener("click", function () {
     var box = document.getElementById("chart-box"), layout = S.layout;
     if (!box || !layout) return;
@@ -1429,18 +1715,90 @@ function bindOnce() {
     document.getElementById(id).addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   });
   document.getElementById("fib-close").addEventListener("click", closeFibPanel);
-  document.getElementById("fib-panel").addEventListener("click", function (e) {
-    if (e.target.id === "fib-panel") closeFibPanel();
-  });
+  document.getElementById("fib-panel").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   document.getElementById("fib-panel").addEventListener("change", function (e) {
-    if (e.target && e.target.getAttribute("data-fib")) applyFibPanel();
+    if (e.target && (e.target.getAttribute("data-fib") || e.target.getAttribute("data-ds"))) applyFibPanel();
   });
   document.getElementById("fib-panel").addEventListener("input", function (e) {
-    if (e.target && e.target.getAttribute("data-fib")) applyFibPanel();
+    if (e.target && (e.target.getAttribute("data-fib") || e.target.getAttribute("data-ds"))) applyFibPanel();
+  });
+  function bindFloatingDrag(handle, getStart, setPos, onEnd) {
+    if (!handle) return;
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button != null && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest("button, input, select, textarea, a")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var startX = e.clientX, startY = e.clientY, origin = getStart();
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      function move(ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        setPos(origin.x + (ev.clientX - startX), origin.y + (ev.clientY - startY));
+      }
+      function up(ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        handle.removeEventListener("pointercancel", up);
+        try { handle.releasePointerCapture(ev.pointerId); } catch (err2) {}
+        if (onEnd) onEnd();
+      }
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+      handle.addEventListener("pointercancel", up);
+    });
+  }
+  bindFloatingDrag(document.getElementById("tv-grip"), function () {
+    return { x: S.toolbar.x, y: S.toolbar.y };
+  }, function (x, y) {
+    S.toolbar.x = x; S.toolbar.y = y; clampToolbar();
+  }, function () { persist(); });
+  bindFloatingDrag(document.querySelector(".fib-head"), function () {
+    var el = document.getElementById("fib-panel"), r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top };
+  }, function (x, y) {
+    var el = document.getElementById("fib-panel");
+    el.style.left = x + "px"; el.style.top = y + "px"; el.style.right = "auto";
+    var r = el.getBoundingClientRect();
+    var nx = Math.max(0, Math.min(window.innerWidth - r.width, r.left));
+    var ny = Math.max(0, Math.min(window.innerHeight - r.height, r.top));
+    el.style.left = nx + "px"; el.style.top = ny + "px";
+  }, null);
+  var tbEl = document.getElementById("tv-toolbar");
+  tbEl.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  tbEl.addEventListener("pointermove", function (e) { e.stopPropagation(); });
+  tbEl.addEventListener("wheel", function (e) { e.stopPropagation(); });
+  tbEl.addEventListener("touchstart", function (e) { e.stopPropagation(); }, { passive: true });
+  var ctxBar = document.getElementById("ctx-bar");
+  ctxBar.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  ctxBar.addEventListener("input", function (e) {
+    if (e.target && (e.target.id === "ctx-color" || e.target.id === "ctx-width" || e.target.id === "ctx-style")) applyContextStyle();
+  });
+  ctxBar.addEventListener("change", function (e) {
+    if (e.target && (e.target.id === "ctx-color" || e.target.id === "ctx-width" || e.target.id === "ctx-style")) applyContextStyle();
+  });
+  ctxBar.addEventListener("click", function (e) {
+    var t = e.target.closest("button") || e.target, d = selectedDrawing();
+    if (!t || !d) return;
+    if (t.id === "ctx-settings") openDrawSettings(d.id);
+    if (t.id === "ctx-lock") {
+      patchDrawing(d.id, function (x) { x = Object.assign({}, x); x.locked = !x.locked; return x; });
+      persist(); scheduleDraw(); updateContextBar();
+    }
+    if (t.id === "ctx-delete") {
+      S.drawings = S.drawings.filter(function (x) { return x.id !== d.id; });
+      S.selectedId = null; closeFibPanel(); persist(); scheduleDraw(); renderToolbar(); updateNavButtons();
+    }
+  });
+  document.addEventListener("pointerdown", function (e) {
+    var tb = document.getElementById("tv-toolbar");
+    if (tb && tb.contains(e.target)) return;
+    closeFlyouts();
   });
   document.getElementById("btn-tools").addEventListener("click", function () {
-    var open = document.body.classList.toggle("tools-open");
-    document.getElementById("btn-tools").setAttribute("aria-expanded", open ? "true" : "false");
+    S.toolbar.collapsed = !S.toolbar.collapsed;
+    applyToolbarPos(); clampToolbar(); persist();
+    document.getElementById("btn-tools").setAttribute("aria-expanded", S.toolbar.collapsed ? "false" : "true");
   });
   document.querySelectorAll(".fold-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -1453,7 +1811,11 @@ function bindOnce() {
 
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
   var opts = { passive: false, capture: true };
+  function isChromeTarget(el) {
+    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #note-input, #fib-panel, .zoom-btns"));
+  }
   function onWheel(e) {
+    if (isChromeTarget(e.target)) return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -1467,6 +1829,7 @@ function bindOnce() {
   }
   var pinchDist = 0, pinchX = 0, pinchArmed = false;
   function onTouchStart(e) {
+    if (isChromeTarget(e.target)) return;
     if (e.cancelable) e.preventDefault();
     if (e.touches.length >= 2) {
       pinchDist = touchDist(e.touches);
@@ -1476,6 +1839,7 @@ function bindOnce() {
     }
   }
   function onTouchMove(e) {
+    if (isChromeTarget(e.target)) return;
     if (e.cancelable) e.preventDefault();
     if (e.touches.length >= 2) {
       var d = touchDist(e.touches);
@@ -1509,11 +1873,11 @@ function bindOnce() {
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { closeFibPanel(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
-    if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; drawChart(); persist(); }
+    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; closeFibPanel(); drawChart(); persist(); }
   });
-  window.addEventListener("resize", function () { applyCompactChrome(); scheduleDraw(); });
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { scheduleDraw(); }).observe(box);
+  window.addEventListener("resize", function () { applyCompactChrome(); clampToolbar(); scheduleDraw(); });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { clampToolbar(); scheduleDraw(); }).observe(box);
   setInterval(persist, 2500);
 }
 
@@ -1543,11 +1907,16 @@ function onPointerDown(e) {
     return;
   }
   if (S.tool === "cursor") {
-    var pairDrawings = S.drawings.filter(function (d) { return d.pair === S.pair; }), hit = null, i, handle;
+    var pairDrawings = S.hideDrawings ? [] : S.drawings.filter(function (d) { return d.pair === S.pair; }), hit = null, i, handle, hitD;
     if (!isTouch) {
-      for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle }; break; } }
+      for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle, d: pairDrawings[i] }; break; } }
     }
-    if (hit) { S.selectedId = hit.id; S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) }; updateNavButtons(); scheduleDraw(); return; }
+    if (hit) {
+      S.selectedId = hit.id; updateNavButtons(); scheduleDraw();
+      if (isLocked(hit.d)) { S.drag = null; return; }
+      S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) };
+      return;
+    }
     S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap() }; updateNavButtons(); return;
   }
   if (isTouch) {
@@ -1557,12 +1926,11 @@ function onPointerDown(e) {
   if (S.tool === "text") { S.textEdit = { x: p.x, y: p.y, a: snapTo(layout, p.x, p.y, S.magnet) }; showNote(p.x, p.y); return; }
   pt = snapTo(layout, p.x, p.y, S.magnet);
   if (S.tool === "hline" || S.tool === "vline") {
-    var d = { id: "d" + (S.drawId++), pair: S.pair, kind: S.tool, a: pt };
+    var d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
     S.drawings.push(d); S.selectedId = d.id; scheduleDraw(); persist(); return;
   }
   S.drag = { mode: "draw", start: pt };
-  S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: pt, b: pt, dir: 1 };
-  if (S.tool === "fib") S.draft.fib = cloneFibPrefs(S.fibPrefs);
+  S.draft = newDraft(S.tool, pt, pt);
   scheduleDraw();
 }
 
@@ -1585,8 +1953,7 @@ function onPointerMove(e) {
     } else {
       pt = snapTo(layout, S.drag.startX, S.drag.startY, S.magnet);
       S.drag = { mode: "draw", start: pt };
-      S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: pt, b: pt, dir: 1 };
-      if (S.tool === "fib") S.draft.fib = cloneFibPrefs(S.fibPrefs);
+      S.draft = newDraft(S.tool, pt, pt);
       scheduleDraw();
       return;
     }
@@ -1622,14 +1989,15 @@ function onPointerMove(e) {
   if (S.drag.mode === "move") {
     cur = null;
     for (i = 0; i < S.drawings.length; i++) if (S.drawings[i].id === S.drag.id) cur = S.drawings[i];
-    if (!cur) return;
+    if (!cur || isLocked(cur)) return;
     next = moveDrawing(cur, S.drag.handle, pt, pt.t - S.drag.last.t, pt.p - S.drag.last.p);
     S.drawings = S.drawings.map(function (d) { return d.id === S.drag.id ? next : d; });
     S.drag.last = pt; scheduleDraw(); return;
   }
   if (S.drag.mode === "draw") {
     if (S.tool === "cursor" || S.tool === "text" || S.tool === "hline" || S.tool === "vline") return;
-    S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: S.drag.start, b: pt, dir: pt.t >= S.drag.start.t ? 1 : -1 };
+    S.draft = newDraft(S.tool, S.drag.start, pt);
+    S.draft.dir = pt.t >= S.drag.start.t ? 1 : -1;
     if (S.tool === "long" || S.tool === "short") S.draft.c = { t: pt.t, p: S.drag.start.p + 2 * (S.drag.start.p - pt.p) };
     scheduleDraw();
   }
@@ -1644,14 +2012,14 @@ function onPointerUp(e) {
     if (drag.intent === "cursor" || S.tool === "cursor") {
       var hit = hitAt(S.layout, drag.startX, drag.startY), now = Date.now(), opened = false;
       if (hit) {
-        if (S.selectedId === hit.id && hit.kind === "fib" && S._lastFibTap && now - S._lastFibTap < 450) {
+        if (S.selectedId === hit.id && isFibKind(hit.kind) && S._lastFibTap && now - S._lastFibTap < 450) {
           openFibPanel(hit.id); opened = true; S._lastFibTap = 0;
         } else {
           S.selectedId = hit.id;
-          S._lastFibTap = hit.kind === "fib" ? now : 0;
+          S._lastFibTap = isFibKind(hit.kind) ? now : 0;
         }
         updateNavButtons(); scheduleDraw();
-        if (!opened && hit.kind === "fib" && S.selectedId === hit.id && S._fibTapOpen) { openFibPanel(hit.id); }
+        if (!opened && isFibKind(hit.kind) && S.selectedId === hit.id && S._fibTapOpen) { openFibPanel(hit.id); }
         return;
       }
       S.selectedId = null; updateNavButtons(); scheduleDraw();
@@ -1664,7 +2032,7 @@ function onPointerUp(e) {
     }
     if (S.tool === "hline" || S.tool === "vline") {
       pt = snapTo(S.layout, drag.startX, drag.startY, S.magnet);
-      d = { id: "d" + (S.drawId++), pair: S.pair, kind: S.tool, a: pt };
+      d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
       S.drawings.push(d); S.selectedId = d.id; persist(); scheduleDraw();
     }
     return;
@@ -1674,10 +2042,9 @@ function onPointerUp(e) {
   if (drag.mode === "quick") { S.quick = null; scheduleDraw(); return; }
   if (drag.mode === "draw" && S.draft) {
     d = S.draft; S.draft = null;
-    if (d.kind === "hray" || d.kind === "trend" || d.kind === "rect" || d.kind === "fib" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
+    if (d.kind === "hray" || d.kind === "trend" || d.kind === "ray" || d.kind === "rect" || d.kind === "fib" || d.kind === "fibext" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
       if (d.b && (d.a.t !== d.b.t || d.a.p !== d.b.p)) {
-        made = { id: "d" + (S.drawId++), pair: d.pair, kind: d.kind, a: d.a, b: d.b, c: d.c, dir: d.dir };
-        if (d.kind === "fib") made.fib = cloneFibPrefs(S.fibPrefs);
+        made = finishDrawing(d);
         S.drawings.push(made); S.selectedId = made.id; persist();
       }
     }
@@ -1687,7 +2054,7 @@ function onPointerUp(e) {
 }
 
 function hitAt(layout, x, y) {
-  var list = S.drawings.filter(function (d) { return d.pair === S.pair; }), i, handle;
+  var list = (S.hideDrawings ? [] : S.drawings.filter(function (d) { return d.pair === S.pair; })), i, handle;
   for (i = list.length - 1; i >= 0; i--) {
     handle = hitDrawing(list[i], layout, x, y);
     if (handle) return { id: list[i].id, kind: list[i].kind, handle: handle };
@@ -1699,7 +2066,7 @@ function onDblClick(e) {
   if (!layout) return;
   p = boxXY(e);
   hit = hitAt(layout, p.x, p.y);
-  if (hit && hit.kind === "fib") { S.selectedId = hit.id; openFibPanel(hit.id); return; }
+  if (hit) { S.selectedId = hit.id; openFibPanel(hit.id); return; }
   if (onPriceAxis(layout, p.x)) S.priceScale = { auto: true, minP: 0, maxP: 1 };
   if (onTimeAxis(layout, p.y)) { resetView(); S.autoRange = null; }
   drawChart();
@@ -1718,8 +2085,8 @@ function commitNote() {
   note.style.display = "none";
   if (!S.textEdit) return;
   if (value) {
-    var d = { id: "d" + (S.drawId++), pair: S.pair, kind: "text", a: S.textEdit.a, text: value };
-    S.drawings.push(d); S.selectedId = d.id; S.tool = "cursor"; initControls(); persist();
+    var d = finishDrawing({ pair: S.pair, kind: "text", a: S.textEdit.a, text: value, style: defaultDrawStyle() });
+    S.drawings.push(d); S.selectedId = d.id; setTool("cursor"); persist();
   }
   S.textEdit = null; drawChart();
 }
@@ -1764,18 +2131,176 @@ function applyCompactChrome() {
   if (!compact) document.body.classList.remove("tools-open");
 }
 
-function selectedFib() {
+function selectedDrawing() {
   if (!S || !S.selectedId) return null;
   var i, d;
   for (i = 0; i < S.drawings.length; i++) {
     d = S.drawings[i];
-    if (d.id === S.selectedId && d.kind === "fib") return d;
+    if (d.id === S.selectedId) return d;
   }
   return null;
+}
+function selectedFib() {
+  var d = selectedDrawing();
+  return d && isFibKind(d.kind) ? d : null;
+}
+function setTool(id) {
+  var g = groupOfTool(id);
+  S.tool = id;
+  if (g) {
+    if (!S.lastTools) S.lastTools = defaultLastTools();
+    S.lastTools[g] = id;
+  }
+  closeFlyouts();
+  renderToolbar();
+  persist();
+}
+function closeFlyouts() {
+  var box = document.getElementById("tv-toolbar");
+  if (!box) return;
+  box.querySelectorAll(".tv-flyout.open").forEach(function (el) { el.classList.remove("open"); });
+  var conf = document.getElementById("del-confirm");
+  if (conf) conf.classList.remove("open");
+}
+function applyToolbarPos() {
+  var el = document.getElementById("tv-toolbar"), tb;
+  if (!el || !S) return;
+  tb = S.toolbar || defaultToolbar();
+  el.style.left = tb.x + "px";
+  el.style.top = tb.y + "px";
+  el.classList.toggle("horizontal", tb.orient === "horizontal");
+  el.classList.toggle("vertical", tb.orient !== "horizontal");
+  el.classList.toggle("collapsed", !!tb.collapsed);
+}
+function clampToolbar() {
+  var el = document.getElementById("tv-toolbar"), box = document.getElementById("chart-box"), tb, maxX, maxY;
+  if (!el || !box || !S) return;
+  tb = S.toolbar || defaultToolbar();
+  maxX = Math.max(0, box.clientWidth - el.offsetWidth);
+  maxY = Math.max(0, box.clientHeight - el.offsetHeight);
+  tb.x = Math.max(0, Math.min(maxX, tb.x));
+  tb.y = Math.max(0, Math.min(maxY, tb.y));
+  S.toolbar = tb;
+  applyToolbarPos();
+}
+function resetToolbar() {
+  S.toolbar = defaultToolbar();
+  applyToolbarPos();
+  clampToolbar();
+  persist();
+}
+function renderToolbar() {
+  var body = document.getElementById("tv-body"), actions = document.getElementById("tv-actions"), anchors = document.getElementById("tool-anchors");
+  var html = "", ahtml = "", i, g, last, meta, only;
+  if (!body || !S) return;
+  applyToolbarPos();
+  for (i = 0; i < TOOL_GROUPS.length; i++) {
+    g = TOOL_GROUPS[i];
+    last = (S.lastTools && S.lastTools[g.id]) || g.tools[0];
+    if (g.tools.indexOf(last) < 0) last = g.tools[0];
+    meta = toolMeta(last);
+    if (g.tools.length === 1) {
+      html += "<button type='button' class='tv-btn" + (S.tool === last ? " active" : "") + "' data-tool='" + last + "' title='" + meta.title + "'>" + iconSvg(last) + "</button>";
+    } else {
+      html += "<div class='tv-group has-flyout' data-group='" + g.id + "'>";
+      html += "<button type='button' class='tv-btn" + (g.tools.indexOf(S.tool) >= 0 ? " active" : "") + "' data-tool='" + last + "' title='" + meta.title + "'>" + iconSvg(last) + "</button>";
+      html += "<button type='button' class='tv-caret' data-flyout='" + g.id + "' title='More " + g.id + " tools'>▾</button>";
+      html += "<div class='tv-flyout' id='fly-" + g.id + "'>";
+      g.tools.forEach(function (id) {
+        var m = toolMeta(id);
+        html += "<button type='button' data-tool='" + id + "' class='" + (S.tool === id ? "active" : "") + "' title='" + m.title + "'>" + iconSvg(id) + "<span>" + m.label + "</span></button>";
+      });
+      html += "</div></div>";
+    }
+  }
+  body.innerHTML = html;
+  TOOLS.forEach(function (t) {
+    ahtml += "<button type='button' data-tool='" + t.id + "' title='" + t.title + "'>" + t.label + "</button>";
+  });
+  if (anchors) anchors.innerHTML = ahtml;
+  if (actions) {
+    actions.innerHTML =
+      "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.hideDrawings ? " active" : "") + "' id='btn-hide-all' title='Hide all drawings'>" + iconSvg("hide") + "</button>" +
+      "<button type='button' class='tv-icon danger' id='btn-clear' title='Delete all drawings on this pair'>" + iconSvg("trash") + "</button>" +
+      "<button type='button' class='tv-icon danger' id='btn-del' title='Delete selected drawing' " + (S.selectedId ? "" : "disabled") + ">" + iconSvg("trash") + "</button>" +
+      "<button type='button' class='tv-icon' id='tb-orient' title='Toggle horizontal or vertical'>" + iconSvg("orient") + "</button>" +
+      "<button type='button' class='tv-icon' id='tb-reset' title='Reset toolbar position'>" + iconSvg("reset") + "</button>";
+  }
+  var colBtn = document.getElementById("tb-collapse");
+  if (colBtn) colBtn.innerHTML = iconSvg("collapse");
+}
+function drawingAnchor(d, layout) {
+  if (!d || !layout) return { x: 40, y: 40 };
+  var pts = handlePts(d, layout), i, x = 0, y = 0;
+  if (!pts.length) return { x: layout.padL + 20, y: layout.padT + 20 };
+  for (i = 0; i < pts.length; i++) { x += pts[i].x; y += pts[i].y; }
+  return { x: x / pts.length, y: Math.min.apply(null, pts.map(function (p) { return p.y; })) };
+}
+function updateContextBar() {
+  var bar = document.getElementById("ctx-bar"), d = selectedDrawing(), layout = S && S.layout, sty, html, box, pos, maxX, maxY;
+  if (!bar) return;
+  if (!d || !layout || S.hideDrawings) { bar.classList.remove("show"); return; }
+  sty = styleOf(d);
+  html = "<input type='color' id='ctx-color' title='Color' value='" + sty.color + "'>" +
+    "<select id='ctx-width' title='Line width'>" + [1,2,3,4].map(function (n) { return "<option value='" + n + "'" + (sty.lineWidth === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select>" +
+    "<select id='ctx-style' title='Line style'><option value='solid'" + (sty.lineStyle === "solid" ? " selected" : "") + ">Solid</option><option value='dashed'" + (sty.lineStyle === "dashed" ? " selected" : "") + ">Dash</option><option value='dotted'" + (sty.lineStyle === "dotted" ? " selected" : "") + ">Dot</option></select>" +
+    "<button type='button' id='ctx-settings' title='Settings'>" + iconSvg("cog") + "</button>" +
+    "<button type='button' id='ctx-lock' class='" + (d.locked || S.lockAll ? "active" : "") + "' title='Lock'>" + iconSvg("lock") + "</button>" +
+    "<button type='button' id='ctx-delete' class='danger' title='Delete'>" + iconSvg("trash") + "</button>";
+  bar.innerHTML = html;
+  bar.classList.add("show");
+  pos = drawingAnchor(d, layout);
+  box = document.getElementById("chart-box");
+  maxX = Math.max(0, (box ? box.clientWidth : layout.w) - bar.offsetWidth - 4);
+  maxY = Math.max(0, (box ? box.clientHeight : layout.h) - bar.offsetHeight - 4);
+  bar.style.left = Math.max(4, Math.min(maxX, pos.x - bar.offsetWidth / 2)) + "px";
+  bar.style.top = Math.max(4, Math.min(maxY, pos.y - bar.offsetHeight - 10)) + "px";
+}
+function patchDrawing(id, fn) {
+  S.drawings = S.drawings.map(function (d) { return d.id === id ? fn(d) : d; });
+}
+function applyContextStyle() {
+  var d = selectedDrawing(), color, width, style, next;
+  if (!d) return;
+  color = document.getElementById("ctx-color");
+  width = document.getElementById("ctx-width");
+  style = document.getElementById("ctx-style");
+  next = styleOf(d);
+  if (color) next.color = color.value;
+  if (width) next.lineWidth = Number(width.value);
+  if (style) next.lineStyle = style.value;
+  patchDrawing(d.id, function (x) { x = Object.assign({}, x); x.style = next; x.locked = !!x.locked; return x; });
+  persist();
+  scheduleDraw();
+  updateContextBar();
 }
 function closeFibPanel() {
   var panel = document.getElementById("fib-panel");
   if (panel) { panel.classList.remove("open"); panel.hidden = true; }
+}
+function renderDrawSettings(d) {
+  var title = document.getElementById("fib-title"), cap = document.getElementById("draw-settings-cap");
+  var gen = document.getElementById("draw-style-opts"), table = document.getElementById("fib-levels-table");
+  var sty = styleOf(d), fib = isFibKind(d.kind) ? fibStyle(d) : null;
+  if (title) title.textContent = toolMeta(d.kind).title || "Drawing settings";
+  if (cap) cap.textContent = "Settings apply to this drawing and become the default for the next one of this type.";
+  if (gen) {
+    gen.innerHTML =
+      "<label class='field'>Color<input type='color' data-ds='color' value='" + sty.color + "'></label>" +
+      "<label class='field'>Line width<select data-ds='lineWidth'>" + [1,2,3,4].map(function (n) { return "<option value='" + n + "'" + (sty.lineWidth === n ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
+      "<label class='field'>Line style<select data-ds='lineStyle'><option value='solid'" + (sty.lineStyle === "solid" ? " selected" : "") + ">Solid</option><option value='dashed'" + (sty.lineStyle === "dashed" ? " selected" : "") + ">Dashed</option><option value='dotted'" + (sty.lineStyle === "dotted" ? " selected" : "") + ">Dotted</option></select></label>" +
+      (d.kind === "trend" || isFibKind(d.kind) ? ("<label><input type='checkbox' data-ds='extendLeft'" + (sty.extendLeft || (fib && fib.extendLeft) ? " checked" : "") + "> Extend left</label><label><input type='checkbox' data-ds='extendRight'" + (sty.extendRight || (fib && fib.extendRight) ? " checked" : "") + "> Extend right</label>") : "") +
+      "<label><input type='checkbox' data-ds='showLabel'" + (sty.showLabel ? " checked" : "") + "> Show labels</label>" +
+      (d.kind === "rect" || d.kind === "measure" || isFibKind(d.kind) ? ("<label><input type='checkbox' data-ds='fill'" + (sty.fill ? " checked" : "") + "> Background fill</label><label class='field'>Fill opacity (%)<input type='number' min='0' max='100' data-ds='fillOpacity' value='" + sty.fillOpacity + "'></label>") : "");
+  }
+  if (table) table.style.display = isFibKind(d.kind) ? "" : "none";
+  if (isFibKind(d.kind)) renderFibPanel(fib);
+  else {
+    document.getElementById("fib-level-rows").innerHTML = "";
+    document.getElementById("fib-opts").innerHTML = "";
+  }
 }
 function renderFibPanel(style) {
   var rows = document.getElementById("fib-level-rows");
@@ -1802,7 +2327,9 @@ function renderFibPanel(style) {
     "<label class='field'>Fill opacity (%)<input type='number' min='0' max='100' step='1' data-fib='opacity' value='" + style.opacity + "'></label>";
 }
 function readFibPanel() {
-  var style = cloneFibPrefs(S.fibPrefs), i, on, val, col, el;
+  var style = cloneFibPrefs(S.fibPrefs), i, on, val, col, el, d = selectedFib();
+  if (d && d.kind === "fibext") style = cloneFibPrefs(S.fibExtPrefs);
+  if (d && d.fib) style = cloneFibPrefs(d.fib);
   style.levels = [];
   for (i = 0; i < 24; i++) {
     on = document.querySelector("[data-fib='on-" + i + "']");
@@ -1818,7 +2345,7 @@ function readFibPanel() {
   style.extendLeft = !!flag("extendLeft", false);
   style.extendRight = !!flag("extendRight", false);
   style.reverse = !!flag("reverse", false);
-  style.showPrices = flag("showPrices", true) !== false && !!flag("showPrices", true);
+  style.showPrices = !!flag("showPrices", true);
   style.background = !!flag("background", true);
   style.trendline = !!flag("trendline", true);
   style.levelFormat = flag("levelFormat", "values") === "percent" ? "percent" : "values";
@@ -1828,36 +2355,63 @@ function readFibPanel() {
   style.opacity = Number(flag("opacity", 20));
   return cloneFibPrefs(style);
 }
-function applyFibPanel() {
-  var style = readFibPanel(), d = selectedFib();
-  S.fibPrefs = cloneFibPrefs(style);
-  if (d) {
-    S.drawings = S.drawings.map(function (x) {
-      if (x.id !== d.id) return x;
-      var n = { id: x.id, pair: x.pair, kind: x.kind, a: x.a, b: x.b, c: x.c, dir: x.dir, text: x.text, fib: cloneFibPrefs(style) };
-      return n;
-    });
+function readDrawStyle() {
+  var d = selectedDrawing(), sty = styleOf(d), el;
+  function val(name, def, typ) {
+    el = document.querySelector("[data-ds='" + name + "']");
+    if (!el) return def;
+    return typ === "check" ? el.checked : (el.type === "number" ? Number(el.value) : el.value);
   }
+  sty.color = val("color", sty.color);
+  sty.lineWidth = Number(val("lineWidth", sty.lineWidth));
+  sty.lineStyle = val("lineStyle", sty.lineStyle);
+  sty.extendLeft = !!val("extendLeft", sty.extendLeft, "check");
+  sty.extendRight = !!val("extendRight", sty.extendRight, "check");
+  sty.showLabel = val("showLabel", sty.showLabel, "check") !== false && (document.querySelector("[data-ds='showLabel']") ? document.querySelector("[data-ds='showLabel']").checked : sty.showLabel);
+  sty.fill = document.querySelector("[data-ds='fill']") ? document.querySelector("[data-ds='fill']").checked : sty.fill;
+  sty.fillOpacity = Number(val("fillOpacity", sty.fillOpacity));
+  return cloneDrawStyle(sty);
+}
+function applyFibPanel() {
+  var d = selectedDrawing(), fib, sty;
+  if (!d) return;
+  sty = readDrawStyle();
+  if (isFibKind(d.kind)) {
+    fib = readFibPanel();
+    if (d.kind === "fibext") S.fibExtPrefs = cloneFibPrefs(fib);
+    else S.fibPrefs = cloneFibPrefs(fib);
+  }
+  patchDrawing(d.id, function (x) {
+    x = Object.assign({}, x);
+    x.style = sty;
+    if (fib) {
+      x.fib = fib;
+      x.style.extendLeft = fib.extendLeft;
+      x.style.extendRight = fib.extendRight;
+    }
+    return x;
+  });
   persist();
   scheduleDraw();
+  updateContextBar();
 }
 function openFibPanel(id) {
-  var d, style, panel;
-  if (id) {
-    S.selectedId = id;
-    d = selectedFib();
-  } else d = selectedFib();
+  var d, panel;
+  if (id) S.selectedId = id;
+  d = selectedDrawing();
   if (!d) return;
-  if (!d.fib) d.fib = cloneFibPrefs(S.fibPrefs);
-  style = fibStyle(d);
+  if (isFibKind(d.kind) && !d.fib) d.fib = cloneFibPrefs(d.kind === "fibext" ? S.fibExtPrefs : S.fibPrefs);
+  if (!d.style) d.style = defaultDrawStyle();
   panel = document.getElementById("fib-panel");
   if (!panel) return;
-  renderFibPanel(style);
+  renderDrawSettings(d);
   panel.hidden = false;
   panel.classList.add("open");
+  if (!panel.style.left) { panel.style.left = "max(8px, calc(50vw - 260px))"; panel.style.top = "10vh"; }
   updateNavButtons();
   scheduleDraw();
 }
+function openDrawSettings(id) { openFibPanel(id); }
 
 function boot() {
   var saved = loadSaved();
@@ -1885,6 +2439,11 @@ function boot() {
     nextId: saved && saved.nextId ? saved.nextId : 1,
     drawId: saved && saved.drawId ? saved.drawId : 1,
     fibPrefs: cloneFibPrefs(saved && saved.fibPrefs),
+    fibExtPrefs: cloneFibPrefs((saved && saved.fibExtPrefs) || defaultFibExtPrefs()),
+    toolbar: cloneToolbar(saved && saved.toolbar),
+    lastTools: Object.assign(defaultLastTools(), (saved && saved.lastTools) || {}),
+    hideDrawings: !!(saved && saved.hideDrawings),
+    lockAll: !!(saved && saved.lockAll),
     view: { count: defaultCount(), offset: 0, rightGap: defaultPadBars(defaultCount()) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
     autoRange: { minP: 0, maxP: 1 }, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
@@ -1893,9 +2452,12 @@ function boot() {
   applyCompactChrome();
   initControls();
   bindOnce();
+  renderToolbar();
+  applyToolbarPos();
   drawChart();
   renderUI();
   updateNavButtons();
+  clampToolbar();
   S.raf = requestAnimationFrame(tickLoop);
 }
 
