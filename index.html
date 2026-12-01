@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Forex Practice Desk</title>
 <style>
   :root {
@@ -81,6 +81,37 @@
   .help .eq { font-family: ui-monospace, Consolas, monospace; background: var(--fill); padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
   #notice, #margin-call, #positions-sec, #history-sec { display: none; }
   #positions-sec.show, #history-sec.show, #notice.show, #margin-call.show { display: block; }
+  .tools-toggle, .fold-btn, #jump-latest { display: none; }
+  .fold-btn { width: 100%; text-align: left; background: transparent; border: 0; padding: 8px 0; font-size: 1.2rem; font-weight: 600; color: var(--ink); }
+  .zoom-btns button { width: 44px; min-height: 32px; }
+  #zoom-auto.active { background: var(--ink); color: #fff; }
+  #jump-latest.show { display: block; }
+  .workspace { touch-action: none; overscroll-behavior: contain; }
+  html, body { overflow-x: hidden; }
+  @media (max-width: 700px) {
+    .page { padding: 8px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    section { padding: 12px; margin: 0 0 10px; }
+    button, label.field input, label.field select { min-height: 44px; padding: 8px 12px; }
+    .tools-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 0 8px; }
+    .tools { display: none; flex-direction: row; flex: 1 1 100%; }
+    body.tools-open .tools { display: flex; }
+    .tools button { min-width: 72px; min-height: 44px; font-size: 14px; }
+    .chart-box { height: min(68vh, calc(100dvh - 200px)); min-height: 320px; }
+    .chart-box.rsi-on { height: min(76vh, calc(100dvh - 160px)); }
+    .zoom-btns { right: 72px; bottom: 32px; }
+    .zoom-btns button { width: 48px; min-height: 44px; font-size: 16px; }
+    .fold-btn { display: block; }
+    .fold.closed .fold-body { display: none; }
+    .quotes { font-size: 16px; gap: 10px; }
+  }
+  @media (max-width: 900px) and (orientation: landscape) {
+    .page { padding: 6px 8px; }
+    h1 { font-size: 1.15rem; margin: 0 0 4px; }
+    .banner { display: none; }
+    .chart-box, .chart-box.rsi-on { height: min(86vh, calc(100dvh - 96px)); min-height: 200px; }
+    section { margin: 0 0 8px; padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -95,6 +126,7 @@
     <div class="row" id="ctrl-row"></div>
     <div class="row" id="ind-row"></div>
     <div class="quotes" id="quotes"></div>
+    <button type="button" class="tools-toggle" id="btn-tools" aria-expanded="false" aria-controls="tools">Tools</button>
     <div class="workspace">
       <div class="tools" id="tools"></div>
       <div class="chart-box" id="chart-box">
@@ -102,6 +134,8 @@
         <div class="zoom-btns">
           <button type="button" id="zoom-in" title="Zoom in">+</button>
           <button type="button" id="zoom-out" title="Zoom out">−</button>
+          <button type="button" id="zoom-auto" class="active" title="Auto-scale price">A</button>
+          <button type="button" id="jump-latest" title="Jump to latest">»</button>
           <button type="button" id="zoom-reset" title="Reset zoom">Reset</button>
         </div>
         <input id="note-input" class="note-input" type="text" placeholder="Note" style="display:none">
@@ -109,16 +143,19 @@
     </div>
   </section>
 
-  <section>
-    <h2>Account</h2>
+  <section class="fold" id="account-sec">
+    <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
+    <div class="fold-body">
     <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
     <div class="metrics" id="metrics"></div>
     <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
     <p id="notice"></p>
+    </div>
   </section>
 
-  <section>
-    <h2>Order ticket</h2>
+  <section class="fold" id="ticket-sec">
+    <h2><button type="button" class="fold-btn" data-fold="ticket-sec" aria-expanded="true">Order ticket</button></h2>
+    <div class="fold-body">
     <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread.</p>
     <div class="row" id="ticket-row"></div>
     <div class="row">
@@ -127,6 +164,7 @@
       <button type="button" id="btn-reset-acct">Reset account</button>
     </div>
     <p class="caption" id="ticket-help"></p>
+    </div>
   </section>
 
   <section id="positions-sec">
@@ -139,13 +177,15 @@
     <div style="overflow:auto"><table id="history-table"></table></div>
   </section>
 
-  <section class="help">
-    <h2>How P&amp;L is calculated</h2>
+  <section class="help fold" id="help-sec">
+    <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
+    <div class="fold-body">
     <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
     <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
     <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
     <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
     <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
+    </div>
   </section>
 </div>
 <script>
@@ -165,7 +205,7 @@ var SPECS = {
   XAUUSD: { id: "XAUUSD", label: "XAU/USD", start: 4185.4, pip: 0.1, digits: 2, spreadPips: 3.5, contract: 100, quoteIsUsd: true, annualVol: 0.18 }
 };
 var TF_MS = { "1s": 1000, "1m": 60000, "3m": 180000, "5m": 300000, "15m": 900000, "30m": 1800000, "45m": 2700000, "1H": 3600000, "2H": 7200000, "3H": 10800000, "4H": 14400000 };
-var SPEED_MUL = { "1x": 1, "5x": 5, "20x": 20, "100x": 100 };
+var SPEED_MUL = { "0.5x": 0.5, "1x": 1, "5x": 5, "20x": 20, "100x": 100 };
 var TOOLS = [
   { id: "cursor", label: "Cursor", title: "Crosshair and drag to pan" },
   { id: "trend", label: "Trend", title: "Trend line" },
@@ -734,12 +774,90 @@ function setNotice(msg) {
   el.textContent = msg; el.className = "show";
 }
 
+
+var RIGHT_PAD = 5, MIN_SLOT = 5, MAX_SLOT = 40, MIN_COUNT = 12;
+var drawPending = false, lastCanvasW = 0, lastCanvasH = 0, lastDpr = 0;
+
+function isCompact() {
+  var box = document.getElementById("chart-box");
+  var w = box && box.clientWidth ? box.clientWidth : window.innerWidth;
+  return w < 540 || (window.matchMedia && window.matchMedia("(max-width: 700px)").matches);
+}
+function defaultCount() { return clampCount(isCompact() ? 52 : 100); }
+function plotWidthGuess() {
+  var box = document.getElementById("chart-box");
+  var w = box && box.clientWidth ? box.clientWidth : 800;
+  return Math.max(40, w - 78);
+}
+function slotBounds() {
+  var plotW = (S && S.layout && S.layout.plotW) ? S.layout.plotW : plotWidthGuess();
+  var pad = (S && S.follow && S.view && S.view.offset === 0) ? RIGHT_PAD : 0;
+  var minC = Math.max(MIN_COUNT, Math.ceil(plotW / MAX_SLOT) - pad);
+  var maxC = Math.max(minC, Math.floor(plotW / MIN_SLOT) - pad);
+  return { minC: minC, maxC: Math.min(maxC, 400), pad: pad };
+}
+function clampCount(count) {
+  var b = slotBounds();
+  return Math.max(b.minC, Math.min(b.maxC, Math.round(count)));
+}
+function resetView() {
+  S.view = { count: defaultCount(), offset: 0 };
+  S.follow = true;
+  S.priceScale = { auto: true, minP: 0, maxP: 1 };
+  S.autoRange = null;
+}
+function jumpToLatest() {
+  S.follow = true;
+  S.view.offset = 0;
+  updateNavButtons();
+  scheduleDraw();
+}
+function setAutoScale() {
+  S.priceScale = { auto: true, minP: 0, maxP: 1 };
+  S.autoRange = null;
+  updateNavButtons();
+  scheduleDraw();
+}
+function updateNavButtons() {
+  var jump = document.getElementById("jump-latest");
+  var autoBtn = document.getElementById("zoom-auto");
+  if (jump) {
+    if (S && !S.follow) jump.classList.add("show");
+    else jump.classList.remove("show");
+  }
+  if (autoBtn) {
+    if (S && S.priceScale && S.priceScale.auto) autoBtn.classList.add("active");
+    else autoBtn.classList.remove("active");
+  }
+}
+function scheduleDraw() {
+  if (drawPending) return;
+  drawPending = true;
+  requestAnimationFrame(function () { drawPending = false; if (S) drawChart(); });
+}
+function applyAutoScale(rawMin, rawMax, force) {
+  var pad = (rawMax - rawMin) * 0.12 || SPECS[S.pair].pip * 10;
+  var wantMin = rawMin - pad, wantMax = rawMax + pad;
+  if (force || !S.autoRange || !(S.autoRange.maxP > S.autoRange.minP)) {
+    S.autoRange = { minP: wantMin, maxP: wantMax };
+    return;
+  }
+  var dmin = S.autoRange.minP, dmax = S.autoRange.maxP, span = dmax - dmin, inner = span * 0.05;
+  if (rawMin < dmin + inner) dmin = rawMin - pad;
+  if (rawMax > dmax - inner) dmax = rawMax + pad;
+  S.autoRange = { minP: dmin, maxP: dmax };
+}
+
 function drawChart() {
   var canvas = document.getElementById("chart"), box = document.getElementById("chart-box");
   if (!canvas || !box || !S) return;
   var w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1;
   if (w < 40 || h < 40) return;
-  canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+  var pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
+  if (pw !== lastCanvasW || ph !== lastCanvasH || dpr !== lastDpr) {
+    canvas.width = pw; canvas.height = ph;
+    lastCanvasW = pw; lastCanvasH = ph; lastDpr = dpr;
+  }
   canvas.style.width = w + "px"; canvas.style.height = h + "px";
   var ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -749,11 +867,16 @@ function drawChart() {
   var series = seriesFor(S.engine, S.pair, S.tf);
   S.series = series;
   var rsiH = S.showRsi ? Math.min(112, Math.max(80, h * 0.22)) : 0;
-  var padL = 10, padR = 68, padT = 28, padB = 24, gap = S.showRsi ? 14 : 0;
+  var padL = 10, padR = isCompact() ? 56 : 68, padT = 28, padB = isCompact() ? 34 : 26, gap = S.showRsi ? 14 : 0;
   var plotW = Math.max(10, w - padL - padR), plotH = Math.max(10, h - padT - padB - rsiH - gap);
-  var count = Math.max(10, Math.min(S.view.count, Math.max(series.length, 10)));
+  if (S.follow) S.view.offset = 0;
+  var count = clampCount(S.view.count);
+  S.view.count = count;
+  var padBars = (S.follow && S.view.offset === 0) ? RIGHT_PAD : 0;
+  var nSlots = count + padBars;
   var maxOff = Math.max(0, series.length - count);
-  var offset = Math.max(0, Math.min(S.view.offset, maxOff));
+  var offset = S.follow ? 0 : Math.max(0, Math.min(S.view.offset, maxOff));
+  S.view.offset = offset;
   var end = series.length - offset, start = Math.max(0, end - count);
   var vis = series.slice(start, end);
   if (!vis.length) return;
@@ -768,11 +891,10 @@ function drawChart() {
   var sma = smaAll.slice(skip), ema = emaAll.slice(skip), rsiVals = rsiAll.slice(skip);
   if (S.showSma) for (i = 0; i < sma.length; i++) if (sma[i] !== null) { if (sma[i] < minP) minP = sma[i]; if (sma[i] > maxP) maxP = sma[i]; }
   if (S.showEma) for (i = 0; i < ema.length; i++) if (ema[i] !== null) { if (ema[i] < minP) minP = ema[i]; if (ema[i] > maxP) maxP = ema[i]; }
-  var padP = (maxP - minP) * 0.1 || SPECS[S.pair].pip * 10;
-  minP -= padP; maxP += padP;
-  S.autoRange = { minP: minP, maxP: maxP };
-  if (!S.priceScale.auto && S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
-  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / vis.length, vis: vis };
+  applyAutoScale(minP, maxP, false);
+  if (S.priceScale.auto) { minP = S.autoRange.minP; maxP = S.autoRange.maxP; }
+  else if (S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
+  var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, vis: vis };
   S.layout = layout;
   var yOf = function (price) { return yOfPrice(layout, price); };
   ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1; ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = CHART.axis;
@@ -804,7 +926,7 @@ function drawChart() {
   var spec = SPECS[S.pair], up, bodyW, y1, y2, bh, bx, x;
   for (i = 0; i < vis.length; i++) {
     c = vis[i]; x = xAt(layout, i); up = c.c >= c.o;
-    bodyW = Math.max(2, layout.slot * 0.68);
+    bodyW = Math.max(layout.slot >= 4 ? 3 : 2, layout.slot * 0.62);
     y1 = yOf(Math.max(c.o, c.c)); y2 = yOf(Math.min(c.o, c.c));
     bh = Math.max(2, y2 - y1); bx = x - bodyW / 2;
     ctx.strokeStyle = CHART.line; ctx.lineWidth = 1.25;
@@ -872,31 +994,34 @@ function drawChart() {
     ctx.strokeStyle = CHART.labelBorder; ctx.strokeRect(padL, 6, Math.min(tw, plotW), 20);
     ctx.fillStyle = CHART.ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(ohlc, padL + 8, 16);
   }
+  updateNavButtons();
   document.body.setAttribute("data-ready", "1");
 }
 
 function zoomAt(clientX, factor) {
   var layout = S.layout, series = S.series, box = document.getElementById("chart-box");
   if (!layout || !box || !series || !series.length) return;
+  if (factor < 0.88) factor = 0.88;
+  if (factor > 1.14) factor = 1.14;
   var rect = box.getBoundingClientRect();
   var frac = (clientX - rect.left - layout.padL) / (layout.plotW || 1);
   var f = Math.max(0, Math.min(1, isFinite(frac) ? frac : 0.5));
-  var count = Math.max(10, Math.min(S.view.count, Math.max(series.length, 10)));
+  if (S.follow) f = 1;
+  var count = clampCount(S.view.count);
   var anchorFromEnd = S.view.offset + (1 - f) * count;
   var nextCount = count * factor;
   if (Math.round(nextCount) === Math.round(count) && factor !== 1) nextCount = factor < 1 ? count - 1 : count + 1;
-  var maxCount = Math.max(10, Math.min(800, series.length));
-  nextCount = Math.max(10, Math.min(maxCount, Math.round(nextCount)));
+  nextCount = clampCount(nextCount);
   var maxOff = Math.max(0, series.length - nextCount);
-  var nextOffset = Math.max(0, Math.min(maxOff, Math.round(anchorFromEnd - (1 - f) * nextCount)));
+  var nextOffset = S.follow ? 0 : Math.max(0, Math.min(maxOff, Math.round(anchorFromEnd - (1 - f) * nextCount)));
   S.view = { count: nextCount, offset: nextOffset };
-  drawChart();
+  if (nextOffset === 0 && S.follow) S.follow = true;
+  scheduleDraw();
 }
 
 function resetZoom() {
-  S.view = { count: 180, offset: 0 };
-  S.priceScale = { auto: true, minP: 0, maxP: 1 };
-  drawChart();
+  resetView();
+  scheduleDraw();
 }
 
 function renderUI() {
@@ -910,7 +1035,7 @@ function renderUI() {
   var totalPnl = equity - S.startBalance;
   var pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
 
-  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · scroll, pinch, or use +/− to zoom · drag the price or time axis to scale · double-click an axis to auto-fit · drag the plot to pan · Shift-drag to measure";
+  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · the chart follows the latest candle unless you pan back (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan";
   document.getElementById("quotes").innerHTML = "<span>" + spec.label + "</span><span><small>Bid </small>" + formatPrice(spec, q.bid) + "</span><span><small>Ask </small>" + formatPrice(spec, q.ask) + "</span><small>Spread " + spec.spreadPips.toFixed(1) + " pips · pip value " + formatUsd(pipVal) + " / lot · " + S.tf + "</small>";
   document.getElementById("chart-box").className = "chart-box" + (S.showRsi ? " rsi-on" : "");
 
@@ -970,7 +1095,11 @@ function tickLoop(now) {
       applyClosesAndStopout();
       n += 1;
     }
-    if (n) { S.quotes = allQuotes(S.engine); drawChart(); renderUI(); }
+    if (n) {
+      S.quotes = allQuotes(S.engine);
+      scheduleDraw();
+      if (!S._uiAt || now - S._uiAt > 200) { renderUI(); S._uiAt = now; }
+    }
   } else S.lastTick = now;
   S.raf = requestAnimationFrame(tickLoop);
 }
@@ -984,7 +1113,7 @@ function initControls() {
   html += "<label class='field'>Timeframe<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
   html += "<button type='button' id='btn-fav'>" + (S.favorites.indexOf(S.tf) >= 0 ? "Unfavorite" : "Favorite") + "</button>";
   html += "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>";
-  html += "<label class='field'>Speed<select id='speed-sel'>" + ["1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
+  html += "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
   html += "<button type='button' id='btn-play'>" + (S.playing ? "Pause" : "Play") + "</button>";
   html += "<button type='button' id='btn-seed'>New random seed</button>";
   ctrl.innerHTML = html;
@@ -1015,12 +1144,12 @@ function initControls() {
 function bindOnce() {
   document.getElementById("ctrl-row").addEventListener("click", function (e) {
     var t = e.target, tf = t.getAttribute && t.getAttribute("data-tf");
-    if (tf) { S.tf = tf; S.view = { count: 180, offset: 0 }; S.priceScale = { auto: true, minP: 0, maxP: 1 }; initControls(); drawChart(); renderUI(); persist(); }
+    if (tf) { S.tf = tf; resetView(); initControls(); drawChart(); renderUI(); persist(); }
   });
   document.getElementById("ctrl-row").addEventListener("change", function (e) {
     var id = e.target.id;
-    if (id === "tf-all") { S.tf = e.target.value; S.view = { count: 180, offset: 0 }; S.priceScale = { auto: true, minP: 0, maxP: 1 }; initControls(); drawChart(); renderUI(); persist(); }
-    if (id === "pair-sel") { S.pair = e.target.value; S.view = { count: 180, offset: 0 }; S.priceScale = { auto: true, minP: 0, maxP: 1 }; S.selectedId = null; initControls(); drawChart(); renderUI(); persist(); }
+    if (id === "tf-all") { S.tf = e.target.value; resetView(); initControls(); drawChart(); renderUI(); persist(); }
+    if (id === "pair-sel") { S.pair = e.target.value; resetView(); S.selectedId = null; initControls(); drawChart(); renderUI(); persist(); }
     if (id === "speed-sel") { S.speed = e.target.value; persist(); }
   });
   document.getElementById("ctrl-row").addEventListener("click", function (e) {
@@ -1028,7 +1157,7 @@ function bindOnce() {
     if (e.target.id === "btn-seed") {
       if (S.positions.length) flattenAll("flatten");
       var seed = Math.floor(Math.random() * 900000) + 100000;
-      S.engine = createEngine(seed); S.quotes = allQuotes(S.engine); S.view = { count: 180, offset: 0 }; S.priceScale = { auto: true, minP: 0, maxP: 1 };
+      S.engine = createEngine(seed); S.quotes = allQuotes(S.engine); resetView();
       setNotice(null); initControls(); drawChart(); renderUI(); persist();
     }
     if (e.target.id === "btn-fav") {
@@ -1083,8 +1212,22 @@ function bindOnce() {
     zoomAt(rect.left + layout.padL + layout.plotW * 0.7, 1.25);
   });
   document.getElementById("zoom-reset").addEventListener("click", resetZoom);
-  ["zoom-in", "zoom-out", "zoom-reset"].forEach(function (id) {
+  document.getElementById("zoom-auto").addEventListener("click", setAutoScale);
+  document.getElementById("jump-latest").addEventListener("click", jumpToLatest);
+  ["zoom-in", "zoom-out", "zoom-reset", "zoom-auto", "jump-latest"].forEach(function (id) {
     document.getElementById(id).addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  });
+  document.getElementById("btn-tools").addEventListener("click", function () {
+    var open = document.body.classList.toggle("tools-open");
+    document.getElementById("btn-tools").setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.querySelectorAll(".fold-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var sec = document.getElementById(btn.getAttribute("data-fold"));
+      if (!sec) return;
+      var closed = sec.classList.toggle("closed");
+      btn.setAttribute("aria-expanded", closed ? "false" : "true");
+    });
   });
 
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
@@ -1093,7 +1236,7 @@ function bindOnce() {
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-    var intensity = e.ctrlKey ? 0.01 : 0.0035;
+    var intensity = e.ctrlKey ? 0.006 : 0.002;
     zoomAt(e.clientX, Math.exp(e.deltaY * intensity));
   }
   function touchDist(touches) {
@@ -1101,20 +1244,26 @@ function bindOnce() {
     if (!a || !b) return 0;
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   }
-  var pinchDist = 0, pinchX = 0;
+  var pinchDist = 0, pinchX = 0, pinchArmed = false;
   function onTouchStart(e) {
+    if (e.cancelable) e.preventDefault();
     if (e.touches.length >= 2) {
-      if (e.cancelable) e.preventDefault();
       pinchDist = touchDist(e.touches);
+      pinchArmed = false;
       var a = e.touches.item(0), b = e.touches.item(1);
       pinchX = a && b ? (a.clientX + b.clientX) / 2 : 0;
     }
   }
   function onTouchMove(e) {
+    if (e.cancelable) e.preventDefault();
     if (e.touches.length >= 2) {
-      if (e.cancelable) e.preventDefault();
       var d = touchDist(e.touches);
-      if (pinchDist > 0 && d > 0) { zoomAt(pinchX, pinchDist / d); pinchDist = d; }
+      if (pinchDist > 0 && d > 0) {
+        if (!pinchArmed && Math.abs(d - pinchDist) < 16) return;
+        pinchArmed = true;
+        var factor = pinchDist / d;
+        if (Math.abs(1 - factor) >= 0.02) { zoomAt(pinchX, factor); pinchDist = d; }
+      }
     }
   }
   box.addEventListener("wheel", onWheel, opts);
@@ -1142,8 +1291,8 @@ function bindOnce() {
     if (e.key === "Escape") { S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { S.drawings = S.drawings.filter(function (d) { return d.id !== S.selectedId; }); S.selectedId = null; drawChart(); persist(); }
   });
-  window.addEventListener("resize", function () { drawChart(); });
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { drawChart(); }).observe(box);
+  window.addEventListener("resize", function () { applyCompactChrome(); scheduleDraw(); });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(function () { scheduleDraw(); }).observe(box);
   setInterval(persist, 2500);
 }
 
@@ -1152,36 +1301,43 @@ function boxXY(e) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top, box: box };
 }
 function onPriceAxis(layout, x) { return x >= layout.padL + layout.plotW - 2; }
-function onTimeAxis(layout, y) { return y >= layout.padT + layout.plotH && y <= layout.padT + layout.plotH + layout.padB + 8; }
+function onTimeAxis(layout, y) { return y >= layout.padT + layout.plotH - 4 && y <= layout.h; }
 
 function onPointerDown(e) {
-  var layout = S.layout, pt, p, canvas;
+  var layout = S.layout, pt, p, canvas, isTouch;
   if (!layout) return;
   canvas = document.getElementById("chart");
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   p = boxXY(e);
+  isTouch = e.pointerType === "touch";
   if (onPriceAxis(layout, p.x)) {
     var range = S.priceScale.auto ? S.autoRange : S.priceScale;
     S.drag = { mode: "price", startY: p.y, minP: range.minP, maxP: range.maxP };
     return;
   }
   if (onTimeAxis(layout, p.y)) { S.drag = { mode: "time", startX: p.x, count: S.view.count, offset: S.view.offset }; return; }
-  if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; drawChart(); return; }
+  if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
   if (S.tool === "cursor") {
     var pairDrawings = S.drawings.filter(function (d) { return d.pair === S.pair; }), hit = null, i, handle;
-    for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle }; break; } }
-    if (hit) { S.selectedId = hit.id; S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) }; drawChart(); return; }
-    S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startOffset: S.view.offset }; return;
+    if (!isTouch) {
+      for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle }; break; } }
+    }
+    if (hit) { S.selectedId = hit.id; S.drag = { mode: "move", id: hit.id, handle: hit.handle, last: snapTo(layout, p.x, p.y, S.magnet) }; scheduleDraw(); return; }
+    S.selectedId = null; S.drag = { mode: "pan", startX: p.x, startY: p.y, startOffset: S.view.offset }; return;
+  }
+  if (isTouch) {
+    S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, pointer: "touch" };
+    return;
   }
   if (S.tool === "text") { S.textEdit = { x: p.x, y: p.y, a: snapTo(layout, p.x, p.y, S.magnet) }; showNote(p.x, p.y); return; }
   pt = snapTo(layout, p.x, p.y, S.magnet);
   if (S.tool === "hline" || S.tool === "vline") {
     var d = { id: "d" + (S.drawId++), pair: S.pair, kind: S.tool, a: pt };
-    S.drawings.push(d); S.selectedId = d.id; drawChart(); persist(); return;
+    S.drawings.push(d); S.selectedId = d.id; scheduleDraw(); persist(); return;
   }
   S.drag = { mode: "draw", start: pt };
   S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: pt, b: pt, dir: 1 };
-  drawChart();
+  scheduleDraw();
 }
 
 function onPointerMove(e) {
@@ -1191,56 +1347,78 @@ function onPointerMove(e) {
   S.hover = { i: indexAtX(layout, p.x), x: p.x, y: p.y };
   if (!S.drag) {
     p.box.style.cursor = onPriceAxis(layout, p.x) ? "ns-resize" : onTimeAxis(layout, p.y) ? "ew-resize" : (S.tool === "cursor" ? "crosshair" : "cell");
-    drawChart();
+    scheduleDraw();
     return;
+  }
+  if (S.drag.mode === "pending") {
+    if (Math.hypot(p.x - S.drag.startX, p.y - S.drag.startY) < 12) return;
+    S.drag = { mode: "pan", startX: S.drag.startX, startY: S.drag.startY, startOffset: S.drag.startOffset };
   }
   if (S.drag.mode === "price") {
     mid = (S.drag.minP + S.drag.maxP) / 2;
     half = Math.max(((S.drag.maxP - S.drag.minP) * Math.exp((p.y - S.drag.startY) * 0.01)) / 2, SPECS[S.pair].pip * 5);
     S.priceScale = { auto: false, minP: mid - half, maxP: mid + half };
-    p.box.style.cursor = "ns-resize"; drawChart(); return;
+    p.box.style.cursor = "ns-resize"; updateNavButtons(); scheduleDraw(); return;
   }
   if (S.drag.mode === "time") {
     factor = Math.exp((p.x - S.drag.startX) * 0.008);
-    nextCount = Math.round(S.drag.count * factor);
-    if (nextCount === S.drag.count && factor !== 1) nextCount = factor > 1 ? S.drag.count + 1 : S.drag.count - 1;
+    nextCount = clampCount(S.drag.count * factor);
+    if (nextCount === S.drag.count && factor !== 1) nextCount = clampCount(factor > 1 ? S.drag.count + 1 : S.drag.count - 1);
     series = S.series;
-    nextCount = Math.max(10, Math.min(Math.max(10, Math.min(800, series.length)), nextCount));
     midFromEnd = S.drag.offset + S.drag.count / 2;
     maxOff = Math.max(0, series.length - nextCount);
     nextOffset = Math.max(0, Math.min(maxOff, Math.round(midFromEnd - nextCount / 2)));
     S.view = { count: nextCount, offset: nextOffset };
-    p.box.style.cursor = "ew-resize"; drawChart(); return;
+    if (nextOffset > 0) S.follow = false; else if (nextOffset === 0) S.follow = true;
+    p.box.style.cursor = "ew-resize"; updateNavButtons(); scheduleDraw(); return;
   }
   if (S.drag.mode === "pan") {
     var dxBars = (p.x - S.drag.startX) / (layout.slot || 1);
     series = S.series; maxOff = Math.max(0, series.length - S.view.count);
-    S.view = { count: S.view.count, offset: Math.max(0, Math.min(maxOff, Math.round(S.drag.startOffset + dxBars))) };
-    drawChart(); return;
+    nextOffset = Math.max(0, Math.min(maxOff, Math.round(S.drag.startOffset + dxBars)));
+    S.view = { count: S.view.count, offset: nextOffset };
+    if (nextOffset > 0) S.follow = false; else S.follow = true;
+    updateNavButtons(); scheduleDraw(); return;
   }
   pt = snapTo(layout, p.x, p.y, S.magnet);
-  if (S.drag.mode === "quick") { S.quick = { a: S.drag.a, b: pt }; drawChart(); return; }
+  if (S.drag.mode === "quick") { S.quick = { a: S.drag.a, b: pt }; scheduleDraw(); return; }
   if (S.drag.mode === "move") {
     cur = null;
     for (i = 0; i < S.drawings.length; i++) if (S.drawings[i].id === S.drag.id) cur = S.drawings[i];
     if (!cur) return;
     next = moveDrawing(cur, S.drag.handle, pt, pt.t - S.drag.last.t, pt.p - S.drag.last.p);
     S.drawings = S.drawings.map(function (d) { return d.id === S.drag.id ? next : d; });
-    S.drag.last = pt; drawChart(); return;
+    S.drag.last = pt; scheduleDraw(); return;
   }
   if (S.drag.mode === "draw") {
     if (S.tool === "cursor" || S.tool === "text" || S.tool === "hline" || S.tool === "vline") return;
     S.draft = { id: "draft", pair: S.pair, kind: S.tool, a: S.drag.start, b: pt, dir: pt.t >= S.drag.start.t ? 1 : -1 };
     if (S.tool === "long" || S.tool === "short") S.draft.c = { t: pt.t, p: S.drag.start.p + 2 * (S.drag.start.p - pt.p) };
-    drawChart();
+    scheduleDraw();
   }
 }
 
-function onPointerUp() {
-  var drag = S.drag, d, made;
+function onPointerUp(e) {
+  var drag = S.drag, d, made, p, pt;
   S.drag = null;
   if (!drag) return;
-  if (drag.mode === "quick") { S.quick = null; drawChart(); return; }
+  if (drag.mode === "pending") {
+    p = e ? boxXY(e) : null;
+    if (S.tool === "text") {
+      S.textEdit = { x: drag.startX, y: drag.startY, a: snapTo(S.layout, drag.startX, drag.startY, S.magnet) };
+      showNote(drag.startX, drag.startY);
+      return;
+    }
+    if (S.tool === "hline" || S.tool === "vline") {
+      pt = snapTo(S.layout, drag.startX, drag.startY, S.magnet);
+      d = { id: "d" + (S.drawId++), pair: S.pair, kind: S.tool, a: pt };
+      S.drawings.push(d); S.selectedId = d.id; persist(); scheduleDraw();
+    }
+    return;
+  }
+  if (drag.mode === "price") { updateNavButtons(); persist(); return; }
+  if (drag.mode === "pan" || drag.mode === "time") { updateNavButtons(); return; }
+  if (drag.mode === "quick") { S.quick = null; scheduleDraw(); return; }
   if (drag.mode === "draw" && S.draft) {
     d = S.draft; S.draft = null;
     if (d.kind === "hray" || d.kind === "trend" || d.kind === "rect" || d.kind === "fib" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
@@ -1249,7 +1427,7 @@ function onPointerUp() {
         S.drawings.push(made); S.selectedId = made.id; persist();
       }
     }
-    drawChart();
+    scheduleDraw();
   }
   if (drag.mode === "move") persist();
 }
@@ -1259,7 +1437,7 @@ function onDblClick(e) {
   if (!layout) return;
   p = boxXY(e);
   if (onPriceAxis(layout, p.x)) S.priceScale = { auto: true, minP: 0, maxP: 1 };
-  if (onTimeAxis(layout, p.y)) S.view = { count: 180, offset: 0 };
+  if (onTimeAxis(layout, p.y)) { S.view = { count: defaultCount(), offset: 0 }; S.follow = true; S.autoRange = null; }
   drawChart();
 }
 
@@ -1309,6 +1487,19 @@ function resetAccount() {
   setNotice(null); renderUI(); persist();
 }
 
+function applyCompactChrome() {
+  var compact = isCompact();
+  document.body.classList.toggle("compact", compact);
+  ["account-sec", "ticket-sec", "help-sec"].forEach(function (id) {
+    var sec = document.getElementById(id);
+    var btn = sec && sec.querySelector(".fold-btn");
+    if (!sec || !btn) return;
+    if (compact) { sec.classList.add("closed"); btn.setAttribute("aria-expanded", "false"); }
+    else { sec.classList.remove("closed"); btn.setAttribute("aria-expanded", "true"); }
+  });
+  if (!compact) document.body.classList.remove("tools-open");
+}
+
 function boot() {
   var saved = loadSaved();
   var seed = saved && saved.seed ? saved.seed : Math.floor(Math.random() * 900000) + 100000;
@@ -1334,15 +1525,17 @@ function boot() {
     drawings: saved && saved.drawings ? saved.drawings : [],
     nextId: saved && saved.nextId ? saved.nextId : 1,
     drawId: saved && saved.drawId ? saved.drawId : 1,
-    view: { count: 180, offset: 0 }, priceScale: { auto: true, minP: 0, maxP: 1 },
+    view: { count: defaultCount(), offset: 0 }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
     autoRange: { minP: 0, maxP: 1 }, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
   };
   if (!S.favorites.length) S.favorites = DEFAULT_FAVORITES.slice();
+  applyCompactChrome();
   initControls();
   bindOnce();
   drawChart();
   renderUI();
+  updateNavButtons();
   S.raf = requestAnimationFrame(tickLoop);
 }
 
