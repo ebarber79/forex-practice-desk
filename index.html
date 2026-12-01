@@ -131,10 +131,10 @@
     background: #fff; border: 1px solid #d0d0d0; border-radius: 8px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.14); padding: 4px; user-select: none;
     touch-action: none; color: #111;
-    max-height: calc(100% - 4px); max-width: calc(100% - 4px);
+    max-height: calc(100% - 148px); max-width: calc(100% - 4px);
     overflow-x: hidden; overflow-y: auto;
   }
-  #tv-toolbar.horizontal { overflow-x: auto; overflow-y: hidden; }
+  #tv-toolbar.horizontal { overflow-x: auto; overflow-y: hidden; max-width: calc(100% - 64px); }
   #tv-toolbar.collapsed { max-height: none; max-width: none; overflow: visible; }
   #tv-toolbar.horizontal { flex-direction: row; align-items: center; }
   #tv-toolbar.collapsed { padding: 2px; }
@@ -228,24 +228,260 @@
   #action-confirm.open, #action-confirm.open[hidden] { display: block !important; }
   #action-confirm p { margin: 0 0 12px; color: #111; }
   #action-confirm .row { margin: 0; }
+
+  /* Chart-first layout */
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden !important;
+    font: 12px/1.3 system-ui, "Segoe UI", sans-serif;
+  }
+  .page {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0 !important;
+    overflow: hidden;
+  }
+  #top-bar {
+    flex: 0 0 34px;
+    height: 34px;
+    max-height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--border);
+    z-index: 8;
+    position: relative;
+  }
+  #top-bar .sim-badge {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #0d47a1;
+    background: #e8f1fb;
+    border: 1px solid #c5d8f0;
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 16px;
+  }
+  #ctrl-pin-left, #ctrl-pin-right {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+  }
+  #top-bar #ctrl-row {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 6px;
+    margin: 0 !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-width: 0;
+    height: 100%;
+  }
+  #top-bar label.field {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    padding: 0;
+  }
+  #top-bar label.field input,
+  #top-bar label.field select {
+    min-width: 64px;
+    min-height: 26px !important;
+    padding: 1px 6px !important;
+    font-size: 12px;
+  }
+  #top-bar button {
+    font-size: 12px;
+    min-height: 26px !important;
+    padding: 2px 8px !important;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  #btn-more-top {
+    flex: 0 0 auto;
+    min-width: 28px;
+    padding: 0 6px !important;
+  }
+  #top-overflow {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: calc(100% + 2px);
+    width: min(360px, calc(100vw - 16px));
+    max-height: min(50vh, 420px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+    padding: 10px 12px;
+    z-index: 18;
+  }
+  #top-overflow.open, #top-overflow.open[hidden] { display: block !important; }
+  #top-overflow h1 { font-size: 14px; margin: 0 0 6px; }
+  #top-overflow p, #top-overflow .banner { font-size: 11px; margin: 0 0 8px; }
+  #top-overflow .banner { padding: 6px 8px; }
+  #top-overflow #ind-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  #top-overflow label.toggle { font-size: 12px; min-height: 28px; padding: 0; }
+  #top-overflow .quotes { font-size: 12px; margin: 0; gap: 8px; }
+  .sr-only {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); border: 0;
+  }
+  #chart-sec {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+  }
+  #chart-sec .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  #chart-sec .chart-box,
+  #chart-sec .chart-box.rsi-on {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  .zoom-btns { right: 64px; bottom: 26px; }
+  .zoom-btns button { width: 32px; min-height: 28px; font-size: 13px; }
+  #bottom-dock {
+    flex: 0 0 32px;
+    height: 32px;
+    max-height: 32px;
+    position: relative;
+    z-index: 9;
+    background: var(--paper);
+    border-top: 1px solid var(--border);
+  }
+  #dock-bar {
+    height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #btn-dock {
+    min-width: 28px;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 12px;
+  }
+  #dock-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    gap: 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  #dock-summary span { overflow: hidden; text-overflow: ellipsis; }
+  #bottom-dock #quick-trade {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0 !important;
+    align-items: center;
+  }
+  #bottom-dock #btn-buy, #bottom-dock #btn-sell {
+    min-height: 26px !important;
+    padding: 2px 10px !important;
+    font-size: 12px;
+  }
+  #dock-body {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    max-height: min(36vh, 340px);
+    overflow: auto;
+    background: var(--paper);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 24px rgba(0,0,0,0.14);
+    padding: 8px 10px;
+  }
+  #bottom-dock.open #dock-body { display: block; }
+  #dock-body section {
+    margin: 0 0 8px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  #dock-body h2, #dock-body .fold-btn { font-size: 13px; margin: 0 0 6px; }
+  #dock-body p, #dock-body .caption { font-size: 11px; margin: 0 0 6px; }
+  #dock-body .metrics { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin: 4px 0 8px; }
+  #dock-body .metric { padding: 6px 8px; }
+  #dock-body .metric .v { font-size: 13px; }
+  #dock-body label.field { font-size: 11px; }
+  #dock-body label.field input, #dock-body label.field select { min-height: 28px; padding: 4px 6px; min-width: 90px; }
+  #dock-body table { font-size: 12px; }
+  #dock-body th, #dock-body td { padding: 4px 6px; }
+  @media (max-width: 700px) {
+    #top-bar { flex-basis: 40px; height: 40px; max-height: 40px; padding: 0 6px; }
+    #top-bar label.field input, #top-bar label.field select,
+    #top-bar button, #btn-more-top { min-height: 32px !important; font-size: 12px; }
+    #bottom-dock, #bottom-dock, #dock-bar { flex-basis: 36px; height: 36px; max-height: 36px; }
+    #btn-dock, #bottom-dock #btn-buy, #bottom-dock #btn-sell { min-height: 32px !important; }
+    .zoom-btns { right: 60px; bottom: 28px; }
+    .zoom-btns button { width: 32px; min-height: 32px; }
+    .page > h1, .page > p, .banner, #chart-sec > h2, #chart-caption { display: revert; }
+    #ctrl-row, #ind-row, #quotes, #quick-trade, #btn-tools { margin-left: 0 !important; margin-right: 0 !important; }
+  }
 </style>
 </head>
 <body>
 <div class="page">
-  <h1>Forex Practice Desk</h1>
-  <p>A sandbox chart for practicing forex orders with simulated prices and fake money. Nothing here is a live market, a broker, or a real account.</p>
-  <div class="banner"><strong>Simulated practice data</strong> Prices are a generated random walk with volatility clustering, not a live feed. There is no broker connection, no login, and no real money. Use this to practice entries, stops, and position size.</div>
+  <header id="top-bar">
+    <span class="sim-badge" title="Simulated practice data. Prices are generated, not a live market. No broker connection and no real money.">SIM</span>
+    <div id="ctrl-pin-left"></div>
+    <div class="row" id="ctrl-row"></div>
+    <div id="ctrl-pin-right"></div>
+    <button type="button" id="btn-more-top" title="More options" aria-expanded="false" aria-controls="top-overflow">⋯</button>
+    <div id="top-overflow" hidden>
+      <h1>Forex Practice Desk</h1>
+      <p>A sandbox chart for practicing forex orders with simulated prices and fake money. Nothing here is a live market, a broker, or a real account.</p>
+      <div class="banner"><strong>Simulated practice data</strong> Prices are a generated random walk with volatility clustering, not a live feed. There is no broker connection, no login, and no real money. Use this to practice entries, stops, and position size.</div>
+      <div class="row" id="ind-row"></div>
+      <div id="more-actions"></div>
+      <div class="quotes" id="quotes"></div>
+    </div>
+  </header>
 
   <section id="chart-sec">
-    <h2>Chart</h2>
-    <p class="caption" id="chart-caption"></p>
-    <div class="row" id="ctrl-row"></div>
-    <div class="row" id="ind-row"></div>
-    <div class="quotes" id="quotes"></div>
-    <div class="row" id="quick-trade">
-      <button type="button" class="primary" id="btn-buy">Buy</button>
-      <button type="button" id="btn-sell">Sell</button>
-    </div>
+    <h2 class="sr-only">Chart</h2>
+    <p class="caption sr-only" id="chart-caption"></p>
     <button type="button" class="tools-toggle" id="btn-tools" aria-expanded="false" aria-controls="tv-toolbar">Tools</button>
     <div class="workspace">
       <div class="tools" id="tools" hidden></div>
@@ -282,48 +518,56 @@
     </div>
   </section>
 
-  <section class="fold" id="account-sec">
-    <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
-    <div class="fold-body">
-    <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
-    <div class="metrics" id="metrics"></div>
-    <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
-    <p id="notice"></p>
+  <aside id="bottom-dock">
+    <div id="dock-bar">
+      <button type="button" id="btn-dock" aria-expanded="false" title="Show account and ticket">▴</button>
+      <div id="dock-summary"></div>
+      <div class="row" id="quick-trade">
+        <button type="button" class="primary" id="btn-buy">Buy</button>
+        <button type="button" id="btn-sell">Sell</button>
+      </div>
     </div>
-  </section>
-
-  <section class="fold" id="ticket-sec">
-    <h2><button type="button" class="fold-btn" data-fold="ticket-sec" aria-expanded="true">Order ticket</button></h2>
-    <div class="fold-body">
-    <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread.</p>
-    <div class="row" id="ticket-row"></div>
-    <div class="row">
-      <button type="button" id="btn-reset-acct">Reset account</button>
+    <div id="dock-body">
+      <section class="fold" id="account-sec">
+        <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
+        <div class="fold-body">
+        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
+        <div class="metrics" id="metrics"></div>
+        <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
+        <p id="notice"></p>
+        </div>
+      </section>
+      <section class="fold" id="ticket-sec">
+        <h2><button type="button" class="fold-btn" data-fold="ticket-sec" aria-expanded="true">Order ticket</button></h2>
+        <div class="fold-body">
+        <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread.</p>
+        <div class="row" id="ticket-row"></div>
+        <div class="row">
+          <button type="button" id="btn-reset-acct">Reset account</button>
+        </div>
+        <p class="caption" id="ticket-help"></p>
+        </div>
+      </section>
+      <section id="positions-sec">
+        <h2>Open positions</h2>
+        <div style="overflow:auto"><table id="positions-table"></table></div>
+      </section>
+      <section id="history-sec">
+        <h2>Trade history</h2>
+        <div style="overflow:auto"><table id="history-table"></table></div>
+      </section>
+      <section class="help fold" id="help-sec">
+        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
+        <div class="fold-body">
+        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
+        <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
+        <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
+        <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
+        <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
+        </div>
+      </section>
     </div>
-    <p class="caption" id="ticket-help"></p>
-    </div>
-  </section>
-
-  <section id="positions-sec">
-    <h2>Open positions</h2>
-    <div style="overflow:auto"><table id="positions-table"></table></div>
-  </section>
-
-  <section id="history-sec">
-    <h2>Trade history</h2>
-    <div style="overflow:auto"><table id="history-table"></table></div>
-  </section>
-
-  <section class="help fold" id="help-sec">
-    <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
-    <div class="fold-body">
-    <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
-    <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
-    <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
-    <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
-    <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
-    </div>
-  </section>
+  </aside>
 </div>
 
 <div id="fib-panel" class="fib-panel" hidden>
@@ -1031,7 +1275,13 @@ function finishDrawing(d) {
   if (isFibKind(d.kind)) made.fib = cloneFibPrefs(d.fib || (d.kind === "fibext" ? S.fibExtPrefs : S.fibPrefs));
   return made;
 }
-function defaultToolbar() { return { x: 8, y: 8, orient: "vertical", collapsed: false }; }
+function defaultToolbar() {
+  var box = document.getElementById("chart-box");
+  var w = (box && box.clientWidth) || window.innerWidth || 800;
+  var compact = w <= 700, padR = compact ? 52 : 56, tw = compact ? 46 : 44;
+  if (compact) return { x: 8, y: 4, orient: "vertical", collapsed: false };
+  return { x: Math.max(8, w - padR - tw - 8), y: 4, orient: "vertical", collapsed: false };
+}
 function cloneToolbar(src) {
   var d = defaultToolbar();
   if (!src) return d;
@@ -1328,6 +1578,7 @@ function persistState(engineSnap) {
     lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
     hideDrawings: !!S.hideDrawings,
     lockAll: !!S.lockAll,
+    dockOpen: !!S.dockOpen,
     sim: { t: pe0.forming.t, ticksInBar: pe0.ticksInBar },
     engineSnap: engineSnap || S._engineSnap || null
   });
@@ -1410,7 +1661,15 @@ function defaultPadBars(count) {
   count = Math.max(MIN_COUNT, count || 1);
   return Math.max(4, Math.round(count * RIGHT_PAD_FRAC / (1 - RIGHT_PAD_FRAC)));
 }
-function defaultCount() { return clampCount(isCompact() ? 52 : 100); }
+var TARGET_SLOT_DESK = 14.5, TARGET_SLOT_MOB = 11.3;
+function defaultCount() {
+  var box = document.getElementById("chart-box");
+  var w = (box && box.clientWidth) || window.innerWidth || 1400;
+  var compact = w <= 700;
+  var plotW = Math.max(10, w - (compact ? 56 : 64));
+  var slot = compact ? TARGET_SLOT_MOB : TARGET_SLOT_DESK;
+  return clampCount(Math.round((plotW / slot) * (1 - RIGHT_PAD_FRAC)));
+}
 function plotWidthGuess() {
   var box = document.getElementById("chart-box");
   var w = box && box.clientWidth ? box.clientWidth : 800;
@@ -1533,8 +1792,8 @@ function drawChart() {
   ctx.fillStyle = CHART.bg; ctx.fillRect(0, 0, w, h);
   var series = seriesFor(S.engine, S.pair, S.tf);
   S.series = series;
-  var rsiH = S.showRsi ? Math.min(112, Math.max(80, h * 0.22)) : 0;
-  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 52 : 56, padT = 26, padB = isCompact() ? 32 : 24, gap = S.showRsi ? 14 : 0;
+  var rsiH = S.showRsi ? Math.min(84, Math.max(64, h * 0.16)) : 0;
+  var padL = isCompact() ? 4 : 8, padR = isCompact() ? 52 : 56, padT = 16, padB = isCompact() ? 22 : 20, gap = S.showRsi ? 10 : 0;
   var plotW = Math.max(10, w - padL - padR), plotH = Math.max(10, h - padT - padB - rsiH - gap);
   var count = clampCount(S.view.count);
   S.view.count = count;
@@ -1577,7 +1836,7 @@ function drawChart() {
   var layout = { w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH, rsiY: padT + plotH + gap, rsiH: rsiH, minP: minP, maxP: maxP, slot: plotW / nSlots, nSlots: nSlots, padBars: padBars, padFrac: padBars / nSlots, vis: vis, startIndex: startIndex, visStart: visStart, seriesLen: seriesLen, lastT: lastT, barMs: barMs, rightGap: rightGap };
   S.layout = layout;
   var yOf = function (price) { return yOfPrice(layout, price); };
-  ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1; ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = CHART.axis;
+  ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1; ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = CHART.axis;
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
   for (i = 0; i < 6; i++) {
     var price = maxP - (i / 5) * (maxP - minP), y = yOf(price);
@@ -1649,9 +1908,9 @@ function drawChart() {
   var lastY = yOf(q.mid), tw;
   if (lastY >= padT && lastY <= padT + plotH) {
     var tag = formatPrice(spec, q.mid);
-    ctx.font = "12px ui-monospace, Consolas, monospace";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
     tw = ctx.measureText(tag).width + 10;
-    ctx.fillStyle = CHART.lastTagBg; ctx.fillRect(w - padR, lastY - 8, Math.min(padR - 4, tw + 4), 16);
+    ctx.fillStyle = CHART.lastTagBg; ctx.fillRect(w - padR, lastY - 7, Math.min(padR - 4, tw + 4), 14);
     ctx.fillStyle = CHART.lastTagInk; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tag, w - padR / 2, lastY);
   }
   if (S.showRsi && rsiH > 0) {
@@ -1748,9 +2007,15 @@ function renderUI() {
   mc.className = "callout warn" + (marginCall ? " show" : "");
 
   var buy = document.getElementById("btn-buy"), sell = document.getElementById("btn-sell");
-  buy.textContent = "Buy " + spec.label + (lotVal !== null ? " " + lotVal.toFixed(2) : "");
-  sell.textContent = "Sell " + spec.label + (lotVal !== null ? " " + lotVal.toFixed(2) : "");
+  buy.textContent = "Buy";
+  sell.textContent = "Sell";
+  buy.title = "Buy " + spec.label + (lotVal !== null ? " " + lotVal.toFixed(2) : "");
+  sell.title = "Sell " + spec.label + (lotVal !== null ? " " + lotVal.toFixed(2) : "");
   buy.disabled = !canTrade; sell.disabled = !canTrade;
+  var dockSum = document.getElementById("dock-summary");
+  if (dockSum) {
+    dockSum.innerHTML = "<span>Bal " + formatUsd(S.balance) + "</span><span class='" + cls(totalPnl) + "'>Eq " + formatUsd(equity) + "</span><span class='" + cls(totalPnl) + "'>P&L " + formatUsdSigned(totalPnl) + "</span>";
+  }
   document.getElementById("ticket-help").textContent = lotVal !== null && q
     ? ("This order uses about " + formatUsd(required) + " of margin at 1:" + S.leverage + ". Leave the stop or take-profit field empty to skip that level. Starting balance applies when you reset the account. Long and short drawing tools use this lot size for dollar risk.")
     : "Lot size must be between 0.01 and 10. Starting balance applies when you reset the account.";
@@ -1815,17 +2080,24 @@ function tickLoop(now) {
 
 function initControls() {
   var ctrl = document.getElementById("ctrl-row");
+  var left = document.getElementById("ctrl-pin-left");
+  var right = document.getElementById("ctrl-pin-right");
   var html = "";
   S.favorites.forEach(function (f) {
     html += "<button type='button' class='fav" + (f === S.tf ? " active" : "") + "' data-tf='" + f + "'>" + f + "</button>";
   });
-  html += "<label class='field'>Timeframe<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
   html += "<button type='button' id='btn-fav'>" + (S.favorites.indexOf(S.tf) >= 0 ? "Unfavorite" : "Favorite") + "</button>";
-  html += "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>";
-  html += "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
-  html += "<button type='button' id='btn-play'>" + (S.playing ? "Pause" : "Play") + "</button>";
-  html += "<button type='button' id='btn-seed'>New random seed</button>";
   ctrl.innerHTML = html;
+  var moreAct = document.getElementById("more-actions");
+  if (moreAct) moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button>";
+  if (left) {
+    left.innerHTML = "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>" +
+      "<label class='field'>TF<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
+  }
+  if (right) {
+    right.innerHTML = "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>" +
+      "<button type='button' id='btn-play'>" + (S.playing ? "Pause" : "Play") + "</button>";
+  }
 
   document.getElementById("ind-row").innerHTML =
     "<label class='toggle'><input type='checkbox' id='tog-sma'" + (S.showSma ? " checked" : "") + "> SMA 20</label>" +
@@ -1844,17 +2116,17 @@ function initControls() {
 }
 
 function bindOnce() {
-  document.getElementById("ctrl-row").addEventListener("click", function (e) {
+  document.getElementById("top-bar").addEventListener("click", function (e) {
     var t = e.target, tf = t.getAttribute && t.getAttribute("data-tf");
     if (tf) { S.tf = tf; resetView(); initControls(); drawChart(); renderUI(); persist(); }
   });
-  document.getElementById("ctrl-row").addEventListener("change", function (e) {
+  document.getElementById("top-bar").addEventListener("change", function (e) {
     var id = e.target.id;
     if (id === "tf-all") { S.tf = e.target.value; resetView(); initControls(); drawChart(); renderUI(); persist(); }
     if (id === "pair-sel") { S.pair = e.target.value; resetView(); S.selectedId = null; initControls(); drawChart(); renderUI(); persist(); }
     if (id === "speed-sel") { S.speed = e.target.value; persist(); }
   });
-  document.getElementById("ctrl-row").addEventListener("click", function (e) {
+  document.getElementById("top-bar").addEventListener("click", function (e) {
     if (e.target.id === "btn-play") { S.playing = !S.playing; S.lastTick = 0; S.acc = 0; initControls(); }
     if (e.target.id === "btn-seed") requestNewSeed();
     if (e.target.id === "btn-fav") {
@@ -2032,6 +2304,24 @@ function bindOnce() {
     var tb = document.getElementById("tv-toolbar");
     if (tb && tb.contains(e.target)) return;
     closeFlyouts();
+  });
+  document.getElementById("btn-dock").addEventListener("click", function () { setDockOpen(!(S && S.dockOpen)); });
+  document.getElementById("btn-more-top").addEventListener("click", function (e) {
+    e.stopPropagation();
+    var ov = document.getElementById("top-overflow"), btn = document.getElementById("btn-more-top"), open;
+    if (!ov) return;
+    open = !ov.classList.contains("open");
+    ov.classList.toggle("open", open);
+    if (open) ov.removeAttribute("hidden"); else ov.setAttribute("hidden", "");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("pointerdown", function (e) {
+    var ov = document.getElementById("top-overflow"), btn = document.getElementById("btn-more-top");
+    if (!ov || !ov.classList.contains("open")) return;
+    if (ov.contains(e.target) || (btn && btn.contains(e.target))) return;
+    ov.classList.remove("open");
+    ov.setAttribute("hidden", "");
+    if (btn) btn.setAttribute("aria-expanded", "false");
   });
   document.getElementById("btn-tools").addEventListener("click", function () {
     S.toolbar.collapsed = !S.toolbar.collapsed;
@@ -2387,16 +2677,25 @@ function requestNewSeed() {
   });
 }
 
+function applyDock() {
+  var dock = document.getElementById("bottom-dock");
+  var btn = document.getElementById("btn-dock");
+  var open = !!(S && S.dockOpen);
+  if (dock) dock.classList.toggle("open", open);
+  if (btn) {
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.textContent = open ? "▾" : "▴";
+    btn.title = open ? "Hide account and ticket" : "Show account and ticket";
+  }
+}
+function setDockOpen(on) {
+  if (S) S.dockOpen = !!on;
+  applyDock();
+  persist();
+}
 function applyCompactChrome() {
   var compact = isCompact();
   document.body.classList.toggle("compact", compact);
-  ["account-sec", "ticket-sec", "help-sec"].forEach(function (id) {
-    var sec = document.getElementById(id);
-    var btn = sec && sec.querySelector(".fold-btn");
-    if (!sec || !btn) return;
-    if (compact) { sec.classList.add("closed"); btn.setAttribute("aria-expanded", "false"); }
-    else { sec.classList.remove("closed"); btn.setAttribute("aria-expanded", "true"); }
-  });
   if (!compact) document.body.classList.remove("tools-open");
 }
 
@@ -2442,10 +2741,17 @@ function applyToolbarPos() {
   el.classList.toggle("collapsed", !!tb.collapsed);
 }
 function clampToolbar() {
-  var el = document.getElementById("tv-toolbar"), box = document.getElementById("chart-box"), tb, maxX, maxY;
+  var el = document.getElementById("tv-toolbar"), box = document.getElementById("chart-box"), tb, maxX, maxY, axisPad;
   if (!el || !box || !S) return;
   tb = S.toolbar || defaultToolbar();
-  maxX = Math.max(0, box.clientWidth - el.offsetWidth);
+  axisPad = (S.layout && S.layout.padR) ? S.layout.padR : (isCompact() ? 52 : 56);
+  applyToolbarPos();
+  if (tb.orient === "horizontal") {
+    el.style.maxWidth = Math.max(120, box.clientWidth - axisPad - 8 - Math.max(0, tb.x)) + "px";
+  } else {
+    el.style.maxWidth = "";
+  }
+  maxX = Math.max(0, box.clientWidth - axisPad - 4 - el.offsetWidth);
   maxY = Math.max(0, box.clientHeight - el.offsetHeight);
   tb.x = Math.max(0, Math.min(maxX, tb.x));
   tb.y = Math.max(0, Math.min(maxY, tb.y));
@@ -2712,6 +3018,7 @@ function startSession(engine, saved) {
     lastTools: Object.assign(defaultLastTools(), (saved && saved.lastTools) || {}),
     hideDrawings: !!(saved && saved.hideDrawings),
     lockAll: !!(saved && saved.lockAll),
+    dockOpen: !!(saved && saved.dockOpen),
     view: { count: defaultCount(), offset: 0, rightGap: defaultPadBars(defaultCount()) }, follow: true, priceScale: { auto: true, minP: 0, maxP: 1 },
     autoRange: null, layout: null, series: [], hover: null, draft: null, quick: null, selectedId: null, textEdit: null, drag: null,
     lastTick: 0, acc: 0, raf: 0
@@ -2721,6 +3028,7 @@ function startSession(engine, saved) {
   S.positions.forEach(function (p) { if (!p.leverage || p.leverage <= 0) p.leverage = S.leverage; });
   lastPosSig = ""; lastHistSig = "";
   applyCompactChrome();
+  applyDock();
   initControls();
   bindOnce();
   renderToolbar();
