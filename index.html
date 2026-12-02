@@ -354,7 +354,7 @@
   #top-overflow p, #top-overflow .banner { font-size: 11px; margin: 0 0 8px; }
   #top-overflow .banner { padding: 6px 8px; }
   #top-overflow #ind-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-  #top-overflow label.toggle { font-size: 12px; min-height: 28px; padding: 0; }
+  #top-overflow label.toggle { font-size: 12px; min-height: 28px; padding: 0; margin: 6px 0 2px; }
   #top-overflow .quotes { font-size: 12px; margin: 0; gap: 8px; }
   #top-overflow .gap-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 10px; font-size: 12px; color: var(--ink); }
   #top-overflow .gap-presets .gap-label { margin-right: 4px; color: var(--muted); }
@@ -753,7 +753,8 @@ var CHART = {
   labelBg: "#ffffff", labelBorder: "#BDBDBD", selected: "#0D47A1", drawing: "#333333",
   fib: "#0B5CAB", fibMid: "#C44B00", measureFill: "rgba(13, 71, 161, 0.12)",
   riskFill: "rgba(183, 28, 28, 0.06)", rewardFill: "rgba(27, 94, 32, 0.06)", riskStroke: "rgba(183, 28, 28, 0.5)", rewardStroke: "rgba(27, 94, 32, 0.5)",
-  handle: "#111111", handleBorder: "#ffffff", lastTagBg: "#111111", lastTagInk: "#ffffff", crosshair: "#424242"
+  handle: "#111111", handleBorder: "#ffffff", lastTagBg: "#111111", lastTagInk: "#ffffff", crosshair: "#424242",
+  dayLine: "rgba(17,17,17,0.11)", dayLabel: "rgba(17,17,17,0.45)"
 };
 
 function makeRng(seed) {
@@ -1359,6 +1360,115 @@ function crossedRollover(t0, t1) {
     if (p.hour === 17 && p.minute < 15 && p.dow !== 5 && p.dow !== 6) n += (p.dow === 3 ? 3 : 1);
   }
   return n;
+}
+function showsDayLinesTf(tf) {
+  return tf === "1m" || tf === "3m" || tf === "5m" || tf === "15m" || tf === "30m" || tf === "45m" || tf === "1H" || tf === "2H" || tf === "3H" || tf === "4H";
+}
+function nextSessionOpen(ms) {
+  var p = etParts(ms), t, i, d;
+  t = etFromParts(p.year, p.month, p.day, 17, 0, 0);
+  if (t < ms) {
+    d = new Date(Date.UTC(p.year, p.month - 1, p.day + 1, 12, 0, 0));
+    t = etFromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 17, 0, 0);
+  }
+  for (i = 0; i < 16; i++) {
+    p = etParts(t);
+    if (p.dow !== 5 && p.dow !== 6) return t;
+    d = new Date(Date.UTC(p.year, p.month - 1, p.day + 1, 12, 0, 0));
+    t = etFromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 17, 0, 0);
+  }
+  return t;
+}
+function dayLineLetter(ms) {
+  var p = etParts(ms);
+  return ({ 0: "M", 1: "T", 2: "W", 3: "Th", 4: "F" })[p.dow] || "";
+}
+function crispLineX(x) {
+  var d = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+  return (Math.round(x * d) + 0.5) / d;
+}
+function collectDayBoundaries(layout) {
+  var startT = timeAtSlot(layout, layout.startIndex) - (layout.barMs || 0);
+  var endT = timeAtSlot(layout, layout.startIndex + layout.nSlots - 1) + (layout.barMs || 0);
+  var t = nextSessionOpen(startT), lines = [], x, letter, plotL = layout.padL, plotR = layout.padL + layout.plotW, guard = 0;
+  while (t <= endT && guard++ < 80) {
+    x = xOfTime(layout, t);
+    if (x >= plotL - 0.5 && x <= plotR + 0.5) {
+      letter = dayLineLetter(t);
+      if (letter) lines.push({ t: t, x: crispLineX(x), letter: letter });
+    }
+    t = nextSessionOpen(t + 1000);
+  }
+  return lines;
+}
+function buildDayLines(ctx, layout, tf) {
+  var empty = { mode: "hide", lines: [], labels: [] };
+  layout.dayLines = empty;
+  if (!S || S.showDayLines === false) return empty;
+  if (!showsDayLinesTf(tf)) return empty;
+  var lines = collectDayBoundaries(layout);
+  if (!lines.length) {
+    layout.dayLines = { mode: "none", lines: [], labels: [] };
+    return layout.dayLines;
+  }
+  var minDx = Infinity, i;
+  for (i = 1; i < lines.length; i++) minDx = Math.min(minDx, Math.abs(lines[i].x - lines[i - 1].x));
+  if (lines.length === 1) minDx = layout.plotW;
+  var mode = minDx < 10 ? "hide" : (minDx < 22 ? "lines-only" : "all");
+  var labels = [];
+  if (mode === "all" && ctx) {
+    var fontPx = axisFontSize();
+    ctx.save();
+    ctx.font = (isCompact() ? "600 " : "500 ") + fontPx + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+    var minGap = isCompact() ? 8 : 10, lastRight = -1e9, tw, left, right, x, labY, top, bottom;
+    labY = layout.padT + layout.plotH - 3;
+    if (labY > layout.timeAxisTop) labY = layout.timeAxisTop;
+    for (i = 0; i < lines.length; i++) {
+      tw = Math.max(6, ctx.measureText(lines[i].letter).width);
+      x = lines[i].x;
+      left = x - tw / 2 - 1;
+      right = x + tw / 2 + 1;
+      if (left < layout.padL) { left = layout.padL; right = left + tw + 2; x = (left + right) / 2; }
+      if (right > layout.padL + layout.plotW) { right = layout.padL + layout.plotW; left = right - tw - 2; x = (left + right) / 2; }
+      if (left < lastRight + minGap) continue;
+      bottom = labY;
+      top = labY - fontPx - 1;
+      if (bottom > layout.timeAxisTop) { bottom = layout.timeAxisTop; top = bottom - fontPx - 1; }
+      labels.push({ text: lines[i].letter, x: x, left: left, right: right, top: top, bottom: bottom, h: fontPx + 1, t: lines[i].t });
+      lastRight = right;
+    }
+    ctx.restore();
+  }
+  layout.dayLines = { mode: mode, lines: mode === "hide" ? [] : lines, labels: labels };
+  return layout.dayLines;
+}
+function drawDayLines(ctx, layout) {
+  var data = layout.dayLines, i, ln, lab, fontPx;
+  if (!data || !data.lines || !data.lines.length || data.mode === "hide") return;
+  ctx.save();
+  ctx.strokeStyle = CHART.dayLine;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([1, 3]);
+  ctx.beginPath();
+  for (i = 0; i < data.lines.length; i++) {
+    ln = data.lines[i];
+    ctx.moveTo(ln.x, layout.padT);
+    ctx.lineTo(ln.x, layout.padT + layout.plotH);
+  }
+  ctx.stroke();
+  if (data.mode === "all" && data.labels && data.labels.length) {
+    fontPx = axisFontSize();
+    ctx.setLineDash([]);
+    ctx.font = (isCompact() ? "600 " : "500 ") + fontPx + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+    ctx.fillStyle = CHART.dayLabel;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    for (i = 0; i < data.labels.length; i++) {
+      lab = data.labels[i];
+      ctx.fillText(lab.text, lab.x, lab.bottom);
+    }
+  }
+  ctx.restore();
 }
 function pairAnchor(spec, rng) {
   var span = spec.id === "XAUUSD" ? 0.08 : 0.06;
@@ -2164,7 +2274,7 @@ function persistState(engineSnap) {
   saveSaved({
     v: 3, seed: S.engine.seed, startBalance: S.startBalance, balance: S.balance, leverage: S.leverage,
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
-    showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, magnet: S.magnet, favorites: S.favorites.slice(),
+    showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, showDayLines: S.showDayLines !== false, magnet: S.magnet, favorites: S.favorites.slice(),
     nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing,
     fibPrefs: cloneFibPrefs(S.fibPrefs),
     fibExtPrefs: cloneFibPrefs(S.fibExtPrefs),
@@ -2496,6 +2606,8 @@ function drawChart() {
     ctx.beginPath(); ctx.moveTo(lastX, padT); ctx.lineTo(lastX, padT + plotH); ctx.stroke();
     ctx.restore();
   }
+  buildDayLines(ctx, layout, S.tf);
+  drawDayLines(ctx, layout);
   ctx.fillStyle = CHART.axis;
   function strokeSeries(vals, color, yMap) {
     var started = false, v, x;
@@ -2824,7 +2936,8 @@ function initControls() {
       gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
     });
     gapHtml += "</div>";
-    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button>" + gapHtml;
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button>" +
+      "<label class='toggle'><input type='checkbox' id='tog-day-lines'" + (S.showDayLines !== false ? " checked" : "") + "> Day lines</label>" + gapHtml;
   }
   if (left) {
     left.innerHTML = "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>" +
@@ -2869,6 +2982,7 @@ function bindOnce() {
     if (id === "tf-all") { S.tf = e.target.value; resetView(); initControls(); drawChart(); renderUI(); persist(); }
     if (id === "pair-sel") { S.pair = e.target.value; resetView(); S.selectedId = null; initControls(); drawChart(); renderUI(); persist(); }
     if (id === "speed-sel") { S.speed = e.target.value; persist(); }
+    if (id === "tog-day-lines") { S.showDayLines = e.target.checked; drawChart(); persist(); }
   });
   document.getElementById("top-bar").addEventListener("click", function (e) {
     var gapBtn = e.target.closest && e.target.closest("[data-gap]");
@@ -4230,6 +4344,7 @@ function startSession(engine, saved) {
     showSma: !!(saved && saved.showSma),
     showEma: !!(saved && saved.showEma),
     showRsi: !!(saved && saved.showRsi),
+    showDayLines: !saved || saved.showDayLines !== false,
     magnet: saved && typeof saved.magnet === "boolean" ? saved.magnet : true,
     favorites: saved && Array.isArray(saved.favorites) && saved.favorites.length ? saved.favorites.filter(function (f) { return TF_VALUES.indexOf(f) >= 0; }) : DEFAULT_FAVORITES.slice(),
     tool: "cursor", startBalance: saved && saved.startBalance ? saved.startBalance : DEFAULT_BALANCE,
