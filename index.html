@@ -433,6 +433,18 @@
     font-variant-numeric: tabular-nums;
   }
   #dock-summary span { overflow: hidden; text-overflow: ellipsis; }
+  #dock-ticket {
+    display: flex; align-items: center; gap: 6px; flex: 0 1 auto;
+    min-width: 0; overflow-x: auto; font-size: 11px; color: var(--ink);
+  }
+  #dock-ticket label { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+  #dock-ticket input, #dock-ticket select {
+    min-height: 24px; height: 24px; width: 58px; padding: 0 4px;
+    font-size: 12px; border: 1px solid var(--border); border-radius: 4px; background: #fff;
+  }
+  #dock-ticket select { width: 76px; }
+  #dock-ticket #dock-limit-price { width: 72px; }
+  #sim-model-note { font-size: 11px; color: var(--muted); margin: 0 0 8px; }
   #bottom-dock #quick-trade {
     display: flex;
     flex-wrap: nowrap;
@@ -486,12 +498,17 @@
     #ctrl-row, #ind-row, #quotes, #quick-trade, #btn-tools { margin-left: 0 !important; margin-right: 0 !important; }
   }
   @media (max-width: 430px) {
-    #top-bar { gap: 4px; padding: 0 4px; }
-    #ctrl-pin-left, #ctrl-pin-right { gap: 4px; }
+    #top-bar { gap: 3px; padding: 0 3px; overflow: hidden; }
+    #ctrl-pin-left, #ctrl-pin-right { gap: 3px; min-width: 0; }
+    #ctrl-pin-left { flex: 1 1 auto; }
+    #ctrl-pin-right { flex: 0 1 auto; }
     #top-bar .sim-badge { padding: 1px 4px; letter-spacing: 0.04em; }
-    #top-bar label.field { font-size: 0; gap: 0; }
-    #top-bar label.field select { font-size: 12px; min-width: 58px; }
-    #top-bar #btn-play { min-width: 44px; padding: 2px 6px !important; }
+    #top-bar label.field { font-size: 0; gap: 0; min-width: 0; }
+    #top-bar label.field select { font-size: 12px; min-width: 44px; max-width: 84px; }
+    #top-bar #speed-sel { max-width: 52px; }
+    #top-bar #tf-all { max-width: 56px; }
+    #top-bar #pair-sel { max-width: 86px; }
+    #top-bar #btn-play { min-width: 40px; padding: 2px 5px !important; flex: 0 0 auto; }
     #ctrl-row { display: none; }
     #top-overflow { width: min(340px, calc(100vw - 12px)); right: 4px; }
   }
@@ -509,6 +526,7 @@
       <h1>Forex Practice Desk</h1>
       <p>A sandbox chart for practicing forex orders with simulated prices and fake money. Nothing here is a live market, a broker, or a real account.</p>
       <div class="banner"><strong>Simulated practice data</strong> Prices are a generated random walk with volatility clustering, not a live feed. There is no broker connection, no login, and no real money. Use this to practice entries, stops, and position size.</div>
+      <p id="sim-model-note" class="caption">The market is closed Friday 5:00 PM to Sunday 5:00 PM ET, with an occasional Sunday open gap. Volatility and spreads follow London/New York sessions and widen at the 5:00 PM rollover. Prices gently drift toward a randomized long-run level for this seed (about a 90-day half-life) so they stay in a realistic range; that level is not a forecast. Related pairs share a USD factor. Hedged trades on the same pair use margin on the larger leg only. Open trades pay a small per-lot rollover (triple on Wednesday). 1x is real time. The 1s chart is interpolated from 5-second ticks.</p>
       <div class="row" id="ind-row"></div>
       <div id="more-actions"></div>
       <div class="quotes" id="quotes"></div>
@@ -572,6 +590,13 @@
     <div id="dock-bar">
       <button type="button" id="btn-dock" aria-expanded="false" title="Show account and ticket">▴</button>
       <div id="dock-summary"></div>
+      <div id="dock-ticket" title="Lots, stop and target stay visible so you can watch price while editing an order.">
+        <label>Lots <input type="number" id="dock-lots" step="0.01" min="0.01" max="10"></label>
+        <label>SL <input type="number" id="dock-sl" placeholder="pips"></label>
+        <label>TP <input type="number" id="dock-tp" placeholder="pips"></label>
+        <select id="dock-type" aria-label="Order type"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop</option></select>
+        <input type="number" id="dock-limit-price" step="any" placeholder="Price" title="Limit or stop price">
+      </div>
       <div class="row" id="quick-trade">
         <button type="button" class="primary" id="btn-buy">Buy</button>
         <button type="button" id="btn-sell">Sell</button>
@@ -590,7 +615,7 @@
       <section class="fold" id="ticket-sec">
         <h2><button type="button" class="fold-btn" data-fold="ticket-sec" aria-expanded="true">Order ticket</button></h2>
         <div class="fold-body">
-        <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread.</p>
+        <p class="caption">Market orders fill at ask for buys and bid for sells, including the simulated spread. Limit and stop orders wait for the price you set. If a stop-loss and Risk % are filled in, Buy and Sell size the lot so that stop equals that share of the balance. Hedged trades on the same pair use margin on the larger leg only. Open positions pay a small per-lot rollover at 5:00 PM ET (triple on Wednesday). For USD-quoted pairs, used margin follows the current price.</p>
         <div class="row" id="ticket-row"></div>
         <div class="row">
           <button type="button" id="btn-reset-acct">Reset account</button>
@@ -675,6 +700,8 @@ var SPECS = {
   USDCAD: { id: "USDCAD", label: "USD/CAD", start: 1.3728, pip: 0.0001, digits: 5, spreadPips: 1.6, contract: 100000, quoteIsUsd: false, annualVol: 0.08 },
   XAUUSD: { id: "XAUUSD", label: "XAU/USD", start: 4185.4, pip: 0.1, digits: 2, spreadPips: 3.5, contract: 100, quoteIsUsd: true, annualVol: 0.18 }
 };
+var USD_BETA = { EURUSD: 0.85, GBPUSD: 0.78, AUDUSD: 0.65, USDJPY: -0.72, USDCAD: -0.55, XAUUSD: -0.35 };
+var SWAP_USD_PER_LOT = { EURUSD: 0.35, GBPUSD: 0.4, USDJPY: 0.3, AUDUSD: 0.3, USDCAD: 0.3, XAUUSD: 1.2 };
 var TF_MS = { "1s": 1000, "1m": 60000, "3m": 180000, "5m": 300000, "15m": 900000, "30m": 1800000, "45m": 2700000, "1H": 3600000, "2H": 7200000, "3H": 10800000, "4H": 14400000 };
 var SPEED_MUL = { "0.5x": 0.5, "1x": 1, "5x": 5, "20x": 20, "100x": 100 };
 var TOOLS = [
@@ -712,7 +739,7 @@ var FIB_EXT_DEFAULT_LEVELS = [
   { value: 3.618, on: false, color: "#E91E63" },
   { value: 4.236, on: false, color: "#795548" }
 ];
-var TICK_MS = 280, TICKS_PER_BAR = 12, SECS_PER_TICK = 5;
+var TICK_MS = 5000, TICKS_PER_BAR = 12, SECS_PER_TICK = 5;
 var DAY_MS = 86400000, WEEK_MS = 7 * DAY_MS, WEEK_ALIGN = Date.UTC(2010, 0, 4);
 var INTRADAY_DAYS = 36, MONTHS_BACK = 200, END_MS = Date.UTC(2026, 10, 30, 18, 0, 0);
 var SEC_KEEP = 2400, MAX_MINUTES = INTRADAY_DAYS * 1440 + 180;
@@ -761,13 +788,17 @@ function garchFor(annualVol, periodsPerYear) {
   var v = (annualVol * annualVol) / periodsPerYear, alpha = 0.06, beta = 0.92;
   return { omega: v * (1 - alpha - beta), alpha: alpha, beta: beta, sigma0: Math.sqrt(Math.max(v, 1e-16)) };
 }
-function nextBar(pe, spec, open, t) {
-  var z = randn(pe.rng), sig = pe.sigma, ret = z * sig + revertPull(open, spec.start, pe.revertK);
+function nextBar(pe, spec, open, t, zUsd, gapRet) {
+  var sess = sessionMult(t), baseSig = pe.sigma, sig = baseSig * sess.vol;
+  var z = usdMix(spec, zUsd != null ? zUsd : randn(pe.rng), randn(pe.rng));
+  var pull = revertPull(open, pe.anchor != null ? pe.anchor : spec.start, pe.revertK);
+  var core = z * baseSig + pull;
+  var ret = z * sig + pull + (gapRet || 0);
   var close = Math.max(open * Math.exp(ret), spec.pip);
   var range = open * sig * 1.7;
-  var high = Math.max(open, close) + range * (0.15 + pe.rng.next());
-  var low = Math.max(spec.pip * 2, Math.min(open, close) - range * (0.15 + pe.rng.next()));
-  pe.sigma = Math.sqrt(Math.max(pe.omega + pe.alpha * ret * ret + pe.beta * sig * sig, 1e-20));
+  var high = Math.max(open, close) + (pe.rng.next() < 0.72 ? range * pe.rng.next() : 0);
+  var low = Math.max(spec.pip * 2, Math.min(open, close) - (pe.rng.next() < 0.72 ? range * pe.rng.next() : 0));
+  pe.sigma = Math.sqrt(Math.max(pe.omega + pe.alpha * core * core + pe.beta * baseSig * baseSig, 1e-20));
   return { t: t, o: open, h: Math.max(high, open, close), l: Math.min(low, open, close), c: close };
 }
 function addUtcMonths(ms, delta) {
@@ -777,8 +808,24 @@ function addUtcMonths(ms, delta) {
 function dayStart(t) { return Math.floor(t / DAY_MS) * DAY_MS; }
 function weekStart(t) { return WEEK_ALIGN + Math.floor((t - WEEK_ALIGN) / WEEK_MS) * WEEK_MS; }
 function monthStart(t) { var d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); }
+function fxSessionDayStamp(ms) {
+  var p = etParts(ms), y = p.year, m = p.month, d = p.day, h, nxt, dow, add, stamp;
+  h = p.hour + p.minute / 60 + p.second / 3600;
+  if (h >= 17) {
+    nxt = new Date(Date.UTC(y, m - 1, d + 1));
+    y = nxt.getUTCFullYear(); m = nxt.getUTCMonth() + 1; d = nxt.getUTCDate();
+  }
+  stamp = etFromParts(y, m, d, 12, 0, 0);
+  dow = etParts(stamp).dow;
+  if (dow === 0 || dow === 6) {
+    add = dow === 6 ? 2 : 1;
+    nxt = new Date(Date.UTC(y, m - 1, d + add));
+    stamp = etFromParts(nxt.getUTCFullYear(), nxt.getUTCMonth() + 1, nxt.getUTCDate(), 12, 0, 0);
+  }
+  return stamp;
+}
 function touchDay(pe, bar) {
-  var start = dayStart(bar.t), last = pe.days[pe.days.length - 1];
+  var start = fxSessionDayStamp(bar.t), last = pe.days[pe.days.length - 1];
   if (last && last.t === start) {
     if (bar.h > last.h) last.h = bar.h;
     if (bar.l < last.l) last.l = bar.l;
@@ -815,29 +862,76 @@ function synthesizeSeconds(bars) {
   return out.length > SEC_KEEP ? out.slice(out.length - SEC_KEEP) : out;
 }
 function createPairEngine(seed, spec, startDayMs, intradayStart, endMs) {
-  var dayG = garchFor(spec.annualVol, 365), minG = garchFor(spec.annualVol, MINUTES_PER_YEAR);
-  var pe = { sigma: dayG.sigma0, omega: dayG.omega, alpha: dayG.alpha, beta: dayG.beta, revertK: revertKFor(1), days: [], minutes: [], seconds: [], forming: { t: intradayStart, o: spec.start, h: spec.start, l: spec.start, c: spec.start }, ticksInBar: 0, rng: makeRng(pairSeed(seed, spec.id)) };
-  var open = spec.start, t, bar, minutes = [], firstDay, last;
-  for (t = startDayMs; t < intradayStart; t += DAY_MS) { bar = nextBar(pe, spec, open, t); pe.days.push(bar); open = bar.c; }
-  pe.sigma = minG.sigma0; pe.omega = minG.omega; pe.alpha = minG.alpha; pe.beta = minG.beta; pe.revertK = revertKFor(1440);
-  for (t = intradayStart; t < endMs; t += 60000) { bar = nextBar(pe, spec, open, t); minutes.push(bar); open = bar.c; }
-  pe.minutes = minutes;
-  if (minutes.length > 0) {
-    firstDay = dayStart(minutes[0].t);
-    while (pe.days.length > 0 && pe.days[pe.days.length - 1].t >= firstDay) pe.days.pop();
-    for (var i = 0; i < minutes.length; i++) touchDay(pe, minutes[i]);
-    last = minutes[minutes.length - 1];
-    pe.forming = { t: last.t + 60000, o: last.c, h: last.c, l: last.c, c: last.c };
-    pe.seconds = synthesizeSeconds(minutes);
-  }
-  pe.ticksInBar = 0;
+  /* kept for hook compatibility; createEngine now builds pairs lockstep */
+  var dayG = garchFor(spec.annualVol, 365);
+  var rng = makeRng(pairSeed(seed, spec.id));
+  var pe = { sigma: dayG.sigma0, omega: dayG.omega, alpha: dayG.alpha, beta: dayG.beta, revertK: revertKFor(1), days: [], minutes: [], seconds: [], forming: { t: intradayStart, o: spec.start, h: spec.start, l: spec.start, c: spec.start }, ticksInBar: 0, rng: rng, anchor: pairAnchor(spec, rng) };
   return pe;
 }
-function createEngine(seed) {
-  var startDayMs = addUtcMonths(END_MS, -MONTHS_BACK), intradayStart = END_MS - INTRADAY_DAYS * DAY_MS, pairs = {}, i, id;
-  for (i = 0; i < PAIR_IDS.length; i++) { id = PAIR_IDS[i]; pairs[id] = createPairEngine(seed, SPECS[id], startDayMs, intradayStart, END_MS); }
-  return { seed: seed, startMs: startDayMs, pairs: pairs };
+function emptyPairEngine(seed, spec, t0) {
+  var dayG = garchFor(spec.annualVol, 365), rng = makeRng(pairSeed(seed, spec.id));
+  return {
+    sigma: dayG.sigma0, omega: dayG.omega, alpha: dayG.alpha, beta: dayG.beta,
+    revertK: revertKFor(1), days: [], minutes: [], seconds: [],
+    forming: { t: t0, o: spec.start, h: spec.start, l: spec.start, c: spec.start },
+    ticksInBar: 0, rng: rng, anchor: pairAnchor(spec, rng)
+  };
 }
+function createEngine(seed) {
+  var startDayMs = addUtcMonths(END_MS, -MONTHS_BACK), intradStart = END_MS - INTRADAY_DAYS * DAY_MS;
+  var usdRng = makeRng(pairSeed(seed, "USD-FACTOR")), pairs = {}, opens = {}, i, id, spec, pe, t, z, gap, bar, minG, firstDay, last, prevWasClosed = true;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; spec = SPECS[id];
+    pairs[id] = emptyPairEngine(seed, spec, intradStart);
+    opens[id] = spec.start;
+  }
+  for (t = startDayMs; t < intradStart; t += DAY_MS) {
+    if (isWeekendDayEt(t)) continue;
+    z = randn(usdRng);
+    gap = (etParts(t).dow === 1) ? sundayOpenGap(usdRng) : 0;
+    for (i = 0; i < PAIR_IDS.length; i++) {
+      id = PAIR_IDS[i]; pe = pairs[id];
+      bar = nextBar(pe, SPECS[id], opens[id], t, z, gap);
+      pe.days.push(bar); opens[id] = bar.c;
+    }
+  }
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; pe = pairs[id]; minG = garchFor(SPECS[id].annualVol, MINUTES_PER_YEAR);
+    pe.sigma = minG.sigma0; pe.omega = minG.omega; pe.alpha = minG.alpha; pe.beta = minG.beta; pe.revertK = revertKFor(1440);
+  }
+  for (t = intradStart; t < END_MS; ) {
+    if (isFxClosed(t)) { t = nextFxOpen(t); prevWasClosed = true; continue; }
+    z = randn(usdRng);
+    gap = prevWasClosed ? sundayOpenGap(usdRng) : 0;
+    prevWasClosed = false;
+    for (i = 0; i < PAIR_IDS.length; i++) {
+      id = PAIR_IDS[i]; pe = pairs[id];
+      if (gap) opens[id] = Math.max(SPECS[id].pip * 2, opens[id] * Math.exp(gap));
+      bar = nextBar(pe, SPECS[id], opens[id], t, z, 0);
+      pe.minutes.push(bar); opens[id] = bar.c;
+    }
+    t += 60000;
+    if (isFxClosed(t)) prevWasClosed = true;
+  }
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; pe = pairs[id];
+    if (pe.minutes.length > 0) {
+      firstDay = fxSessionDayStamp(pe.minutes[0].t);
+      while (pe.days.length > 0 && pe.days[pe.days.length - 1].t >= firstDay) pe.days.pop();
+      for (var j = 0; j < pe.minutes.length; j++) touchDay(pe, pe.minutes[j]);
+      last = pe.minutes[pe.minutes.length - 1];
+      pe.forming = { t: last.t + 60000, o: last.c, h: last.c, l: last.c, c: last.c };
+      if (isFxClosed(pe.forming.t)) {
+        pe.forming.t = nextFxOpen(pe.forming.t);
+        pe.forming = { t: pe.forming.t, o: last.c, h: last.c, l: last.c, c: last.c };
+      }
+      pe.seconds = synthesizeSeconds(pe.minutes);
+    }
+    pe.ticksInBar = 0;
+  }
+  return { seed: seed, startMs: startDayMs, pairs: pairs, usdRng: usdRng };
+}
+
 function resumeEngine(engine, sim) {
   if (!sim || !isFinite(sim.t)) return;
   var targetT = sim.t, targetTicks = sim.ticksInBar || 0, guard = 0, max = 400000, pe, i;
@@ -847,7 +941,7 @@ function resumeEngine(engine, sim) {
     pe = engine.pairs[PAIR_IDS[0]];
     if (pe.forming.t > targetT) break;
     if (pe.forming.t === targetT && pe.ticksInBar >= targetTicks) break;
-    for (i = 0; i < PAIR_IDS.length; i++) stepTick(engine.pairs[PAIR_IDS[i]], SPECS[PAIR_IDS[i]]);
+    stepAll(engine);
   }
 }
 function zigZag(n) { n = n | 0; return ((n << 1) ^ (n >> 31)) >>> 0; }
@@ -922,12 +1016,14 @@ function snapshotEngine(engine) {
       rng: pe.rng.state(),
       sigma: pe.sigma, omega: pe.omega, alpha: pe.alpha, beta: pe.beta,
       revertK: pe.revertK,
+      anchor: pe.anchor,
       ticksInBar: pe.ticksInBar,
       forming: { t: pe.forming.t, o: pe.forming.o, h: pe.forming.h, l: pe.forming.l, c: pe.forming.c },
       days: packBars(pe.days, spec.pip),
       minutes: packBars(pe.minutes, spec.pip)
     };
   }
+  if (engine.usdRng && engine.usdRng.state) out.usdRng = engine.usdRng.state();
   return out;
 }
 function asU8(bytes) {
@@ -970,6 +1066,7 @@ function pairFromSnap(snap, id, days, minutes) {
   pe = {
     sigma: s.sigma, omega: s.omega, alpha: s.alpha, beta: s.beta,
     revertK: s.revertK != null ? s.revertK : revertKFor(1440),
+    anchor: s.anchor != null ? s.anchor : spec.start,
     days: unpackBars(days, spec.pip),
     minutes: unpackBars(minutes, spec.pip),
     forming: { t: s.forming.t, o: s.forming.o, h: s.forming.h, l: s.forming.l, c: s.forming.c },
@@ -989,6 +1086,8 @@ function restoreEngine(snap) {
     if (!pe) return null;
     engine.pairs[id] = pe;
   }
+  engine.usdRng = makeRng(pairSeed(snap.seed, "USD-FACTOR"));
+  if (typeof snap.usdRng === "number") engine.usdRng.setState(snap.usdRng);
   return engine;
 }
 function restoreEngineAsync(snap) {
@@ -1003,11 +1102,17 @@ function restoreEngineAsync(snap) {
       if (!pe) throw new Error("bad pair " + id);
       engine.pairs[id] = pe;
     });
-  })).then(function () { return engine; }).catch(function () { return null; });
+  })).then(function () {
+    engine.usdRng = makeRng(pairSeed(snap.seed, "USD-FACTOR"));
+    if (typeof snap.usdRng === "number") engine.usdRng.setState(snap.usdRng);
+    return engine;
+  }).catch(function () { return null; });
 }
-function stepTick(pe, spec) {
-  var prev = pe.forming.c, tickSig = pe.sigma / Math.sqrt(TICKS_PER_BAR);
-  var ret = randn(pe.rng) * tickSig + revertPull(prev, spec.start, (pe.revertK || revertKFor(1440)) / TICKS_PER_BAR);
+function stepTick(pe, spec, zUsd) {
+  var prev = pe.forming.c, sess = sessionMult(pe.forming.t + pe.ticksInBar * SECS_PER_TICK * 1000);
+  var tickSig = (pe.sigma * sess.vol) / Math.sqrt(TICKS_PER_BAR);
+  var z = usdMix(spec, zUsd != null ? zUsd : randn(pe.rng), randn(pe.rng));
+  var ret = z * tickSig + revertPull(prev, pe.anchor != null ? pe.anchor : spec.start, (pe.revertK || revertKFor(1440)) / TICKS_PER_BAR);
   var px = Math.max(pe.forming.c * Math.exp(ret), spec.pip * 2);
   var secStart = pe.forming.t + pe.ticksInBar * SECS_PER_TICK * 1000;
   pe.forming.c = px; pe.forming.h = Math.max(pe.forming.h, px); pe.forming.l = Math.min(pe.forming.l, px);
@@ -1016,12 +1121,44 @@ function stepTick(pe, spec) {
   touchDay(pe, pe.forming);
   if (pe.ticksInBar < TICKS_PER_BAR) return;
   var barRet = Math.log(pe.forming.c / pe.forming.o);
+  var coreRet = barRet / (sess.vol || 1);
   pe.minutes.push(pe.forming);
   if (pe.minutes.length > MAX_MINUTES) pe.minutes.splice(0, pe.minutes.length - MAX_MINUTES);
-  pe.sigma = Math.sqrt(Math.max(pe.omega + pe.alpha * barRet * barRet + pe.beta * pe.sigma * pe.sigma, 1e-20));
+  pe.sigma = Math.sqrt(Math.max(pe.omega + pe.alpha * coreRet * coreRet + pe.beta * pe.sigma * pe.sigma, 1e-20));
   var nextT = pe.forming.t + 60000;
   pe.forming = { t: nextT, o: px, h: px, l: px, c: px };
   pe.ticksInBar = 0;
+}
+function stepAll(engine) {
+  if (!engine) return;
+  if (!engine.usdRng) engine.usdRng = makeRng(pairSeed(engine.seed || 1, "USD-FACTOR"));
+  var pe0 = engine.pairs[PAIR_IDS[0]], i, id, pe, spec, zUsd, gap, nextT, openT, px;
+  if (pe0.ticksInBar === 0 && isFxClosed(pe0.forming.t)) {
+    openT = nextFxOpen(pe0.forming.t);
+    gap = sundayOpenGap(engine.usdRng);
+    for (i = 0; i < PAIR_IDS.length; i++) {
+      id = PAIR_IDS[i]; pe = engine.pairs[id]; spec = SPECS[id];
+      px = Math.max(pe.forming.c * Math.exp(gap), spec.pip * 2);
+      pe.forming = { t: openT, o: px, h: px, l: px, c: px };
+      pe.ticksInBar = 0;
+    }
+  }
+  zUsd = randn(engine.usdRng);
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i];
+    stepTick(engine.pairs[id], SPECS[id], zUsd);
+  }
+  pe0 = engine.pairs[PAIR_IDS[0]];
+  if (pe0.ticksInBar === 0 && isFxClosed(pe0.forming.t)) {
+    openT = nextFxOpen(pe0.forming.t);
+    gap = sundayOpenGap(engine.usdRng);
+    for (i = 0; i < PAIR_IDS.length; i++) {
+      id = PAIR_IDS[i]; pe = engine.pairs[id]; spec = SPECS[id];
+      px = Math.max(pe.forming.c * Math.exp(gap), spec.pip * 2);
+      pe.forming = { t: openT, o: px, h: px, l: px, c: px };
+      pe.ticksInBar = 0;
+    }
+  }
 }
 function aggregateByMs(src, tfMs) {
   var out = [], cur = null, bucket = -1, i, c, b;
@@ -1051,13 +1188,17 @@ function seriesFor(engine, pair, tf) {
   if (tf === "1M") return aggregateByKey(pe.days, monthStart);
   return aggregateByMs(pe.minutes.concat(pe.forming), TF_MS[tf]);
 }
-function quotesFor(spec, mid) {
-  var half = (spec.spreadPips * spec.pip) / 2;
-  return { mid: mid, bid: mid - half, ask: mid + half };
+function quotesFor(spec, mid, t) {
+  var sess = sessionMult(t != null ? t : (S && S.engine && S.engine.pairs[spec.id] ? S.engine.pairs[spec.id].forming.t : Date.now()));
+  var half = (spec.spreadPips * sess.spread * spec.pip) / 2;
+  return { mid: mid, bid: mid - half, ask: mid + half, spreadPips: spec.spreadPips * sess.spread };
 }
 function allQuotes(engine) {
-  var out = {}, i, id;
-  for (i = 0; i < PAIR_IDS.length; i++) { id = PAIR_IDS[i]; out[id] = quotesFor(SPECS[id], engine.pairs[id].forming.c); }
+  var out = {}, i, id, pe;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; pe = engine.pairs[id];
+    out[id] = quotesFor(SPECS[id], pe.forming.c, pe.forming.t);
+  }
   return out;
 }
 function notionalUsd(spec, lots, price) { var units = lots * spec.contract; return spec.quoteIsUsd ? units * price : units; }
@@ -1068,13 +1209,24 @@ function pnlUsd(spec, side, lots, entry, exit) {
 }
 function markPrice(side, q) { return side === "buy" ? q.bid : q.ask; }
 function positionPnl(p, q) { return pnlUsd(SPECS[p.pair], p.side, p.lots, p.entry, markPrice(p.side, q)); }
-function usedMarginOf(positions, leverage) {
-  var sum = 0, i, p, lev;
+function usedMarginOf(positions, leverage, quotes) {
+  var groups = {}, i, p, spec, lev, px, notion, g, sum = 0, id;
+  quotes = quotes || (typeof S !== "undefined" && S && S.quotes) || {};
   for (i = 0; i < positions.length; i++) {
     p = positions[i];
     if (p.status === "pending") continue;
+    spec = SPECS[p.pair];
     lev = p.leverage && p.leverage > 0 ? p.leverage : leverage;
-    sum += notionalUsd(SPECS[p.pair], p.lots, p.entry) / lev;
+    px = (spec.quoteIsUsd && quotes[p.pair] && quotes[p.pair].mid) ? quotes[p.pair].mid : p.entry;
+    notion = notionalUsd(spec, p.lots, px);
+    g = groups[p.pair] || (groups[p.pair] = { buy: 0, sell: 0, lev: lev });
+    if (p.side === "buy") g.buy += notion; else g.sell += notion;
+    if (lev < g.lev) g.lev = lev;
+  }
+  for (id in groups) {
+    if (!Object.prototype.hasOwnProperty.call(groups, id)) continue;
+    g = groups[id];
+    sum += Math.max(g.buy, g.sell) / (g.lev || leverage || 1);
   }
   return sum;
 }
@@ -1119,11 +1271,12 @@ function pad2(n) { return n < 10 ? "0" + n : String(n); }
 function etParts(ms) {
   if (!_etFmt) {
     _etFmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric",
+      timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric", weekday: "short",
       hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
     });
   }
-  var parts = _etFmt.formatToParts(new Date(ms)), o = { year: 0, month: 0, monthShort: "", day: 0, hour: 0, minute: 0, second: 0 }, i, p;
+  var parts = _etFmt.formatToParts(new Date(ms)), o = { year: 0, month: 0, monthShort: "", day: 0, hour: 0, minute: 0, second: 0, dow: 0 }, i, p;
+  var dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   for (i = 0; i < parts.length; i++) {
     p = parts[i];
     if (p.type === "year") o.year = Number(p.value);
@@ -1132,6 +1285,7 @@ function etParts(ms) {
     else if (p.type === "hour") o.hour = Number(p.value) % 24;
     else if (p.type === "minute") o.minute = Number(p.value);
     else if (p.type === "second") o.second = Number(p.value);
+    else if (p.type === "weekday") o.dow = dowMap[p.value] != null ? dowMap[p.value] : 0;
   }
   return o;
 }
@@ -1146,6 +1300,82 @@ function etFromParts(y, m, d, hh, mm, ss) {
     guess += dayShift + tod;
   }
   return guess;
+}
+function formatWhenLong(ms) {
+  var p = etParts(ms);
+  return p.monthShort + " " + p.day + ", " + p.year + " " + pad2(p.hour) + ":" + pad2(p.minute);
+}
+function isFxClosed(ms) {
+  var p = etParts(ms), h = p.hour + p.minute / 60 + p.second / 3600;
+  if (p.dow === 6) return true;
+  if (p.dow === 5 && h >= 17) return true;
+  if (p.dow === 0 && h < 17) return true;
+  return false;
+}
+function nextFxOpen(ms) {
+  var p, daysToSun, d, target, i, t = ms;
+  if (!isFxClosed(ms)) return ms;
+  for (i = 0; i < 4; i++) {
+    p = etParts(t);
+    if (p.dow === 0) {
+      target = etFromParts(p.year, p.month, p.day, 17, 0, 0);
+      if (target >= ms) return target;
+      daysToSun = 7;
+    } else {
+      daysToSun = (7 - p.dow) % 7;
+    }
+    d = new Date(Date.UTC(p.year, p.month - 1, p.day + daysToSun, 12, 0, 0));
+    target = etFromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 17, 0, 0);
+    if (target >= ms) return target;
+    t = target + 3600000;
+  }
+  return ms + 2 * DAY_MS;
+}
+function isWeekendDayEt(ms) {
+  var dow = etParts(ms).dow;
+  return dow === 0 || dow === 6;
+}
+function sessionMult(ms) {
+  var p = etParts(ms), h = p.hour + p.minute / 60, vol = 1, spread = 1;
+  if (h >= 16.95 && h < 17.25) { vol = 0.9; spread = 2.4; }
+  else if (h >= 8 && h < 12) { vol = 1.35; spread = 0.9; }
+  else if (h >= 12 && h < 16) { vol = 1.15; spread = 0.95; }
+  else if (h >= 3 && h < 8) { vol = 1.05; spread = 1; }
+  else if (h >= 21 || h < 3) { vol = 0.7; spread = 1.15; }
+  else { vol = 0.6; spread = 1.2; }
+  return { vol: vol, spread: spread };
+}
+function isRolloverInstant(ms) {
+  var p = etParts(ms);
+  return p.hour === 17 && p.minute === 0 && p.second === 0 && p.dow !== 5 && p.dow !== 6;
+}
+function crossedRollover(t0, t1) {
+  var t, n = 0, step = 15 * 60000;
+  if (!(t1 > t0)) return 0;
+  t = Math.floor(t0 / step) * step + step;
+  for (; t <= t1 && n < 40; t += step) {
+    if (isFxClosed(t) && !isRolloverInstant(t)) continue;
+    var p = etParts(t);
+    if (p.hour === 17 && p.minute < 15 && p.dow !== 5 && p.dow !== 6) n += (p.dow === 3 ? 3 : 1);
+  }
+  return n;
+}
+function pairAnchor(spec, rng) {
+  var span = spec.id === "XAUUSD" ? 0.08 : 0.06;
+  return Math.max(spec.pip * 10, spec.start * Math.exp((rng.next() - 0.5) * 2 * span));
+}
+function usdMix(spec, zUsd, zIdio) {
+  var b = USD_BETA[spec.id] || 0;
+  return b * zUsd + Math.sqrt(Math.max(0, 1 - b * b)) * zIdio;
+}
+function sundayOpenGap(rng) {
+  if (rng.next() > 0.7) return 0;
+  return (rng.next() - 0.5) * 0.004;
+}
+function roundPrice(spec, px) {
+  var d = Math.pow(10, spec.digits);
+  if (!isFinite(px)) return px;
+  return Math.round(px * d) / d;
 }
 function axisKind(tf) {
   if (tf === "1s") return "seconds";
@@ -1250,27 +1480,46 @@ function placeTimeLabels(ctx, layout, tf) {
       x = xOfTime(layout, t);
       if (!isFinite(x)) x = plotLeft + ((t - startT) / (span || 1)) * layout.plotW;
       left = x - tw / 2; right = x + tw / 2;
-      if (left < plotLeft) { left = plotLeft; right = left + tw; }
-      if (right > plotRight) { right = plotRight; left = right - tw; }
-      if (left >= plotLeft - 0.5 && right <= plotRight + 0.5) {
-        item = { text: info.text, major: info.major, t: t, tw: tw, left: left, right: right, x: (left + right) / 2, top: axisTop + 4, bottom: axisTop + 4 + fontPx + 2, h: fontPx + 2 };
-        (info.major ? majors : minors).push(item);
-        prevT = t;
-      } else prevT = t;
+      item = { text: info.text, major: info.major, t: t, tw: tw, left: left, right: right, x: x, top: axisTop + 4, bottom: axisTop + 4 + fontPx + 2, h: fontPx + 2, _rawLeft: left, _rawRight: right };
+      (info.major ? majors : minors).push(item);
+      prevT = t;
     }
     t = nextEt(t, step, kind);
     if (t <= (prevT || t0)) t = (prevT || t0) + step;
   }
-  function fits(lab) {
-    var j;
-    for (j = 0; j < labels.length; j++) {
-      if (!(lab.right + minGap <= labels[j].left || lab.left >= labels[j].right + minGap)) return false;
+  function overlaps(lab, list) {
+    var j, o;
+    for (j = 0; j < list.length; j++) {
+      o = list[j];
+      if (!(lab.right + minGap <= o.left || lab.left >= o.right + minGap)) return true;
     }
-    return lab.left >= plotLeft - 0.5 && lab.right <= plotRight + 0.5;
+    return false;
   }
-  majors.concat(minors).forEach(function (lab) { if (fits(lab)) labels.push(lab); });
+  function place(lab) {
+    var left = lab._rawLeft, right = lab._rawRight, cand;
+    cand = { text: lab.text, major: lab.major, t: lab.t, tw: lab.tw, left: left, right: right, x: (left + right) / 2, top: lab.top, bottom: lab.bottom, h: lab.h };
+    if (cand.left >= plotLeft - 0.5 && cand.right <= plotRight + 0.5 && !overlaps(cand, labels)) { labels.push(cand); return; }
+    if (left < plotLeft) { cand.left = plotLeft; cand.right = plotLeft + lab.tw; cand.x = (cand.left + cand.right) / 2; }
+    else if (right > plotRight) { cand.right = plotRight; cand.left = plotRight - lab.tw; cand.x = (cand.left + cand.right) / 2; }
+    else return;
+    if (cand.left >= plotLeft - 0.5 && cand.right <= plotRight + 0.5 && !overlaps(cand, labels)) labels.push(cand);
+  }
+  majors.concat(minors).forEach(place);
   labels.sort(function (a, b) { return a.x - b.x; });
   return labels;
+}
+function placeZoomBtns(layout) {
+  var el = document.querySelector("#chart-sec .zoom-btns"), tb = document.getElementById("tv-toolbar"), left = 8, box, tbBox;
+  if (!el || !layout) return;
+  box = document.getElementById("chart-box");
+  if (tb && box) {
+    tbBox = tb.getBoundingClientRect();
+    left = Math.max(8, Math.round(tbBox.right - box.getBoundingClientRect().left) + 6);
+  }
+  if (left + 160 > layout.w - layout.padR - 8) left = 8;
+  el.style.left = left + "px";
+  el.style.right = "auto";
+  el.style.bottom = ((layout.timeAxisH || 26) + 6) + "px";
 }
 function drawTimeAxis(ctx, layout, tf) {
   var labels, i, lab, fontPx = layout.axisFontPx || axisFontSize();
@@ -1532,7 +1781,7 @@ function finishDrawing(d) {
   return made;
 }
 function defaultToolbar() {
-  return { x: 8, y: 4, orient: "vertical", collapsed: false };
+  return { x: 8, y: 4, orient: "vertical", collapsed: isCompact() };
 }
 function cloneToolbar(src) {
   var d = defaultToolbar();
@@ -1846,6 +2095,8 @@ function persistState(engineSnap) {
     hideDrawings: !!S.hideDrawings,
     stayInTool: S.stayInTool !== false,
     riskPct: S.riskPct == null ? "1" : String(S.riskPct),
+    orderType: S.orderType || "market",
+    limitPrice: S.limitPrice || "",
     journal: S.journal || [],
     nextOrderId: S.nextOrderId || 1,
     lockAll: !!S.lockAll,
@@ -1893,7 +2144,7 @@ function closeMany(ids, current, bal, hist, qmap) {
     pnl = pnlUsd(SPECS[p.pair], p.side, p.lots, p.entry, hit.exit);
     nextBal += pnl.usd;
     nowT = S.engine.pairs[p.pair].forming.t;
-    nextHist.unshift({ id: p.id, pair: p.pair, side: p.side, lots: p.lots, entry: p.entry, exit: hit.exit, pips: pnl.pips, usd: pnl.usd, reason: hit.reason, closedAt: nowT, sl: p.sl, tp: p.tp, tf: p.tf || S.tf, rr: p.rr != null ? p.rr : rrOf(p.entry, p.sl, p.tp) });
+    nextHist.unshift({ id: p.id, pair: p.pair, side: p.side, lots: p.lots, entry: p.entry, exit: hit.exit, pips: pnl.pips, usd: pnl.usd, reason: hit.reason, closedAt: nowT, openedAt: p.openedAt, swap: p.swap || 0, sl: p.sl, tp: p.tp, tf: p.tf || S.tf, rr: p.rr != null ? p.rr : rrOf(p.entry, p.sl, p.tp) });
     journalEvent({ time: nowT, event: "close", pair: p.pair, tf: p.tf || S.tf, side: p.side, entry: p.entry, sl: p.sl, tp: p.tp, lots: p.lots, rr: p.rr != null ? p.rr : rrOf(p.entry, p.sl, p.tp), exit: hit.exit, pips: pnl.pips, usd: pnl.usd, result: pnl.usd > 0 ? "win" : pnl.usd < 0 ? "loss" : "even", reason: hit.reason, id: p.id });
     dropOrderDrawing(p.id);
   }
@@ -2213,11 +2464,22 @@ function drawChart() {
     if (p.tp !== null) tradeLines.push({ price: p.tp, color: CHART.tp, label: "TP " + formatPrice(spec, p.tp) });
   });
   ctx.lineWidth = 1; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+  var labelYs = [];
   tradeLines.forEach(function (line) {
     y = yOf(line.price);
     if (y < padT || y > padT + plotH) return;
     ctx.strokeStyle = line.color; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
-    ctx.fillStyle = line.color; ctx.fillText(line.label, padL + 4, y - 2);
+    var ly = y - 2, k;
+    for (k = 0; k < 6; k++) {
+      var clash = false, j;
+      for (j = 0; j < labelYs.length; j++) if (Math.abs(ly - labelYs[j]) < 12) { clash = true; break; }
+      if (!clash) break;
+      ly += (ly >= y ? -12 : 12);
+      if (ly < padT + 10) ly = y + 12;
+      if (ly > padT + plotH - 2) ly = y - 12;
+    }
+    labelYs.push(ly);
+    ctx.fillStyle = line.color; ctx.fillText(line.label, padL + 4, ly);
   });
   ctx.setLineDash([]);
   var lastY = yOf(q.mid), tw;
@@ -2240,6 +2502,7 @@ function drawChart() {
     strokeSeries(rsiVals, CHART.rsi, ry);
   }
   drawTimeAxis(ctx, layout, S.tf);
+  placeZoomBtns(layout);
   var hv = S.hover, hoverT;
   if (hv) {
     ctx.strokeStyle = CHART.crosshair; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
@@ -2311,7 +2574,7 @@ function renderUI() {
   var pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
 
   document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · empty space after the latest candle is for future analysis · the chart follows the latest candle unless you pan (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan · double-click a Fib for its settings";
-  document.getElementById("quotes").innerHTML = "<span>" + spec.label + "</span><span><small>Bid </small>" + formatPrice(spec, q.bid) + "</span><span><small>Ask </small>" + formatPrice(spec, q.ask) + "</span><small>Spread " + spec.spreadPips.toFixed(1) + " pips · pip value " + formatUsd(pipVal) + " / lot · " + S.tf + "</small>";
+  document.getElementById("quotes").innerHTML = "<span>" + spec.label + "</span><span><small>Bid </small>" + formatPrice(spec, q.bid) + "</span><span><small>Ask </small>" + formatPrice(spec, q.ask) + "</span><small>Spread " + (q.spreadPips != null ? q.spreadPips : spec.spreadPips).toFixed(1) + " pips · pip value " + formatUsd(pipVal) + " / lot · " + S.tf + "</small>";
   document.getElementById("chart-box").className = "chart-box" + (S.showRsi ? " rsi-on" : "");
 
   var cls = function (n, good) { return n > 0 ? "up" : n < 0 ? "down" : ""; };
@@ -2335,7 +2598,8 @@ function renderUI() {
   buy.disabled = !canTrade; sell.disabled = !canTrade;
   var dockSum = document.getElementById("dock-summary");
   if (dockSum) {
-    dockSum.innerHTML = "<span>Bal " + formatUsd(S.balance) + "</span><span class='" + cls(totalPnl) + "'>Eq " + formatUsd(equity) + "</span><span class='" + cls(totalPnl) + "'>P&L " + formatUsdSigned(totalPnl) + "</span>";
+    dockSum.innerHTML = "<span>Bal " + formatUsd(S.balance) + "</span><span class='" + cls(totalPnl) + "'>Eq " + formatUsd(equity) + "</span><span class='" + cls(totalPnl) + "'>Total P&L " + formatUsdSigned(totalPnl) + "</span>";
+    syncDockTicket();
   }
   document.getElementById("ticket-help").textContent = lotVal !== null && q
     ? ("This order uses about " + formatUsd(required) + " of margin at 1:" + S.leverage + ". Leave the stop or take-profit field empty to skip that level. Starting balance applies when you reset the account. Long and short drawing tools use this lot size for dollar risk.")
@@ -2373,23 +2637,45 @@ function renderUI() {
       lastHistSig = histSig;
       document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
         var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
-        return "<tr><td>" + formatWhen(t.closedAt) + "</td><td>" + ps.label + "</td><td>" + (t.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + t.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, t.entry) + " → " + formatPrice(ps, t.exit) + "</td><td class='num " + tone + "'>" + formatPips(t.pips) + " pips · " + formatUsdSigned(t.usd) + "</td><td>" + REASON_LABEL[t.reason] + "</td></tr>";
+        var held = (t.openedAt != null && t.closedAt != null) ? (" · held " + formatDuration(t.closedAt - t.openedAt)) : "";
+        var seedBit = (S.engine && S.engine.seed != null) ? (" · seed " + S.engine.seed) : "";
+        return "<tr><td>" + formatWhenLong(t.closedAt) + seedBit + held + "</td><td>" + ps.label + "</td><td>" + (t.side === "buy" ? "Buy" : "Sell") + "</td><td class='num'>" + t.lots.toFixed(2) + "</td><td class='num'>" + formatPrice(ps, t.entry) + " → " + formatPrice(ps, t.exit) + "</td><td class='num " + tone + "'>" + formatPips(t.pips) + " pips · " + formatUsdSigned(t.usd) + "</td><td>" + REASON_LABEL[t.reason] + "</td></tr>";
       }).join("") + "</tbody>";
     }
   } else { histSec.className = ""; lastHistSig = ""; }
+}
+
+function maybeApplySwap(t0, t1) {
+  var n = crossedRollover(t0, t1), i, p, fee, nowT;
+  if (!n || !S || !S.positions) return 0;
+  nowT = t1;
+  for (i = 0; i < S.positions.length; i++) {
+    p = S.positions[i];
+    if (p.status === "pending") continue;
+    fee = (SWAP_USD_PER_LOT[p.pair] || 0.3) * p.lots * n;
+    if (!(fee > 0)) continue;
+    p.swap = (p.swap || 0) + fee;
+    S.balance -= fee;
+    journalEvent({ time: nowT, event: "swap", pair: p.pair, tf: p.tf, side: p.side, lots: p.lots, usd: -fee, result: "swap", reason: n >= 3 ? "triple swap" : "rollover", id: p.id });
+  }
+  return n;
 }
 
 function tickLoop(now) {
   if (!S) return;
   if (S.playing) {
     var mul = SPEED_MUL[S.speed], step = TICK_MS / mul;
+    if (typeof document !== "undefined" && document.hidden) { S.lastTick = now; S.acc = 0; }
+    else {
     if (!S.lastTick) S.lastTick = now;
     S.acc += now - S.lastTick;
     S.lastTick = now;
     var n = 0, i;
     while (S.acc >= step && n < 80) {
       S.acc -= step;
-      for (i = 0; i < PAIR_IDS.length; i++) stepTick(S.engine.pairs[PAIR_IDS[i]], SPECS[PAIR_IDS[i]]);
+      var tBefore = S.engine.pairs[PAIR_IDS[0]].forming.t;
+      stepAll(S.engine);
+      maybeApplySwap(tBefore, S.engine.pairs[PAIR_IDS[0]].forming.t);
       applyClosesAndStopout();
       n += 1;
     }
@@ -2398,10 +2684,50 @@ function tickLoop(now) {
       scheduleDraw();
       if (!S._uiAt || now - S._uiAt > 200) { renderUI(); S._uiAt = now; }
     }
+    }
   } else S.lastTick = now;
   S.raf = requestAnimationFrame(tickLoop);
 }
 
+function syncTicketTypeUi() {
+  var typ = (S && S.orderType) || "market";
+  var show = typ !== "market";
+  var field = document.getElementById("limit-price-field");
+  var dockPrice = document.getElementById("dock-limit-price");
+  var typeEl = document.getElementById("inp-type");
+  var dockType = document.getElementById("dock-type");
+  if (typeEl && typeEl.value !== typ) typeEl.value = typ;
+  if (dockType && dockType.value !== typ) dockType.value = typ;
+  if (field) field.style.display = show ? "" : "none";
+  if (dockPrice) dockPrice.style.display = show ? "" : "none";
+}
+function syncLotsFromRisk() {
+  var spec, q, sl, entry, lots, inp, dock;
+  if (!S || !S.quotes) return;
+  spec = SPECS[S.pair]; q = S.quotes[S.pair]; sl = parseFloat(S.slPips);
+  if (!spec || !q || !isFinite(sl) || sl <= 0) return;
+  entry = q.ask;
+  lots = riskLots(spec, entry, entry - sl * spec.pip, S.balance, S.riskPct, q.mid);
+  if (!(lots > 0)) return;
+  S.lots = String(lots);
+  inp = document.getElementById("inp-lots");
+  dock = document.getElementById("dock-lots");
+  if (inp && document.activeElement !== inp) inp.value = lots;
+  if (dock && document.activeElement !== dock) dock.value = lots;
+}
+function syncDockTicket() {
+  function set(id, val) {
+    var el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.value = val == null ? "" : val;
+  }
+  if (!S) return;
+  set("dock-lots", S.lots);
+  set("dock-sl", S.slPips);
+  set("dock-tp", S.tpPips);
+  set("dock-type", S.orderType || "market");
+  set("dock-limit-price", S.limitPrice || "");
+  syncTicketTypeUi();
+}
 function initControls() {
   var ctrl = document.getElementById("ctrl-row");
   var left = document.getElementById("ctrl-pin-left");
@@ -2424,10 +2750,10 @@ function initControls() {
   }
   if (left) {
     left.innerHTML = "<label class='field'>Pair<select id='pair-sel'>" + PAIR_IDS.map(function (id) { return "<option value='" + id + "'" + (id === S.pair ? " selected" : "") + ">" + SPECS[id].label + "</option>"; }).join("") + "</select></label>" +
-      "<label class='field'>TF<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>";
+      "<label class='field'>TF<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + (v === "1s" ? "1s (interpolated)" : v) + "</option>"; }).join("") + "</select></label>";
   }
   if (right) {
-    right.innerHTML = "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>" +
+    right.innerHTML = "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + (v === "1x" ? "1x (real time)" : v) + "</option>"; }).join("") + "</select></label>" +
       "<button type='button' id='btn-play'>" + (S.playing ? "Pause" : "Play") + "</button>";
   }
 
@@ -2437,6 +2763,8 @@ function initControls() {
     "<label class='toggle'><input type='checkbox' id='tog-rsi'" + (S.showRsi ? " checked" : "") + "> RSI 14</label>";
 
   document.getElementById("ticket-row").innerHTML =
+    "<label class='field'>Order type<select id='inp-type'><option value='market'>Market</option><option value='limit'>Limit</option><option value='stop'>Stop</option></select></label>" +
+    "<label class='field' id='limit-price-field'>Price<input type='number' id='inp-limit-price' value='" + (S.limitPrice || "") + "' step='any' placeholder='Limit/stop price'></label>" +
     "<label class='field'>Lot size<input type='number' id='inp-lots' value='" + S.lots + "' step='0.01' min='0.01' max='10'></label>" +
     "<label class='field'>Leverage<select id='inp-lev'><option value='30'>1:30</option><option value='50'>1:50</option><option value='100'>1:100</option></select></label>" +
     "<label class='field'>Stop loss, pips<input type='number' id='inp-sl' value='" + S.slPips + "' placeholder='Optional'></label>" +
@@ -2444,6 +2772,11 @@ function initControls() {
     "<label class='field'>Risk, % of balance<input type='number' id='inp-risk' value='" + S.riskPct + "' step='0.1' min='0.1' max='20'></label>" +
     "<label class='field'>Starting balance<input type='number' id='inp-start' value='" + S.startDraft + "'></label>";
   document.getElementById("inp-lev").value = String(S.leverage);
+  if (!S.orderType) S.orderType = "market";
+  document.getElementById("inp-type").value = S.orderType;
+  syncTicketTypeUi();
+  syncLotsFromRisk();
+  syncDockTicket();
 
   renderToolbar();
 }
@@ -2461,7 +2794,11 @@ function bindOnce() {
   });
   document.getElementById("top-bar").addEventListener("click", function (e) {
     var gapBtn = e.target.closest && e.target.closest("[data-gap]");
-    if (e.target.id === "btn-play") { S.playing = !S.playing; S.lastTick = 0; S.acc = 0; initControls(); }
+    if (e.target.id === "btn-play") {
+      S.playing = !S.playing; S.lastTick = 0; S.acc = 0;
+      e.target.textContent = S.playing ? "Pause" : "Play";
+      persist();
+    }
     if (e.target.id === "btn-seed") requestNewSeed();
     if (e.target.id === "btn-export-journal-more") exportJournalCsv();
     if (gapBtn) { setRightPadFrac(gapBtn.getAttribute("data-gap")); }
@@ -2480,16 +2817,39 @@ function bindOnce() {
   });
   document.getElementById("ticket-row").addEventListener("input", function (e) {
     if (e.target.id === "inp-lots") S.lots = e.target.value;
-    if (e.target.id === "inp-sl") S.slPips = e.target.value;
+    if (e.target.id === "inp-sl") { S.slPips = e.target.value; syncLotsFromRisk(); }
     if (e.target.id === "inp-tp") S.tpPips = e.target.value;
     if (e.target.id === "inp-start") S.startDraft = e.target.value;
-    if (e.target.id === "inp-risk") { S.riskPct = e.target.value; persist(); }
+    if (e.target.id === "inp-risk") { S.riskPct = e.target.value; syncLotsFromRisk(); persist(); }
+    if (e.target.id === "inp-type") { S.orderType = e.target.value || "market"; syncTicketTypeUi(); persist(); }
+    if (e.target.id === "inp-limit-price") S.limitPrice = e.target.value;
     renderUI();
   });
   document.getElementById("ticket-row").addEventListener("change", function (e) {
+    if (e.target.id === "inp-type") { S.orderType = e.target.value || "market"; syncTicketTypeUi(); persist(); }
     if (e.target.id === "inp-lev") S.leverage = Number(e.target.value);
     renderUI(); persist();
   });
+  function bindDockTicket() {
+    var map = { "dock-lots": "lots", "dock-sl": "slPips", "dock-tp": "tpPips", "dock-limit-price": "limitPrice" };
+    var root = document.getElementById("dock-ticket");
+    if (!root || root.getAttribute("data-bound")) return;
+    root.setAttribute("data-bound", "1");
+    root.addEventListener("input", function (e) {
+      var key = map[e.target.id];
+      if (key) S[key] = e.target.value;
+      if (e.target.id === "dock-sl" || e.target.id === "dock-lots") {
+        if (e.target.id === "dock-sl") syncLotsFromRisk();
+        var inp = document.getElementById(e.target.id === "dock-lots" ? "inp-lots" : e.target.id === "dock-sl" ? "inp-sl" : "inp-tp");
+        if (inp && document.activeElement !== inp) inp.value = e.target.value;
+      }
+      persist();
+    });
+    root.addEventListener("change", function (e) {
+      if (e.target.id === "dock-type") { S.orderType = e.target.value || "market"; syncTicketTypeUi(); persist(); }
+    });
+  }
+  bindDockTicket();
   document.getElementById("btn-buy").addEventListener("click", function () { openTrade("buy"); });
   document.getElementById("btn-sell").addEventListener("click", function () { openTrade("sell"); });
   document.getElementById("btn-reset-acct").addEventListener("click", requestResetAccount);
@@ -2780,7 +3140,7 @@ function bindOnce() {
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.clickPlace = false; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { removeDrawing(S.selectedId); closeFibPanel(); drawChart(); persist(); }
   });
   window.addEventListener("resize", function () { applyCompactChrome(); clampToolbar(); scheduleDraw(); });
@@ -2851,6 +3211,17 @@ function onPointerDown(e) {
     var d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
     S.drawings.push(d); S.selectedId = d.id; if (!S.stayInTool) setTool("cursor"); scheduleDraw(); persist(); return;
   }
+  if (S.clickPlace && S.draft && S.draft.kind === S.tool) {
+    S.draft.b = pt;
+    S.draft.dir = pt.t >= S.draft.a.t ? 1 : -1;
+    if (S.tool === "long" || S.tool === "short") S.draft.c = { t: pt.t, p: S.draft.a.p + 2 * (S.draft.a.p - pt.p) };
+    d = finishDrawing(S.draft);
+    if (d.kind === "long" || d.kind === "short") attachOrderFromDrawing(d);
+    S.drawings.push(d); S.selectedId = d.id; S.draft = null; S.clickPlace = false; S.drag = null;
+    if (!S.stayInTool) setTool("cursor");
+    scheduleDraw(); persist(); return;
+  }
+  S.clickPlace = false;
   S.drag = { mode: "draw", start: pt };
   S.draft = newDraft(S.tool, pt, pt);
   scheduleDraw();
@@ -2974,14 +3345,18 @@ function onPointerUp(e) {
   if (drag.mode === "pan" || drag.mode === "time" || drag.mode === "pad") { updateNavButtons(); persist(); return; }
   if (drag.mode === "quick") { S.quick = null; scheduleDraw(); return; }
   if (drag.mode === "draw" && S.draft) {
-    d = S.draft; S.draft = null;
+    d = S.draft;
     if (d.kind === "hray" || d.kind === "trend" || d.kind === "ray" || d.kind === "rect" || d.kind === "fib" || d.kind === "fibext" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
       if (d.b && (d.a.t !== d.b.t || d.a.p !== d.b.p)) {
+        S.draft = null; S.clickPlace = false;
         made = finishDrawing(d);
         if (made.kind === "long" || made.kind === "short") attachOrderFromDrawing(made);
         S.drawings.push(made); S.selectedId = made.id; if (!S.stayInTool) setTool("cursor"); persist();
+      } else {
+        S.clickPlace = true;
+        S.draft = d;
       }
-    }
+    } else S.draft = null;
     scheduleDraw();
   }
   if (drag.mode === "move") {
@@ -3200,7 +3575,10 @@ function placeChartTrade(opts) {
   else if (action === "long" || action === "buy-pending") { side = "buy"; type = orderTypeFor("buy", price, q); }
   else if (action === "short" || action === "sell-pending") { side = "sell"; type = orderTypeFor("sell", price, q); }
   else return null;
+  price = roundPrice(spec, price);
   levels = defaultLevels(side, price, spec);
+  if (levels.sl != null) levels.sl = roundPrice(spec, levels.sl);
+  if (levels.tp != null) levels.tp = roundPrice(spec, levels.tp);
   lots = riskLots(spec, price, levels.sl, S.balance, S.riskPct, mid);
   if (type === "market") {
     used = usedMarginOf(S.positions, S.leverage);
@@ -3320,13 +3698,31 @@ function cancelOrder(id, reason) {
 }
 
 function openTrade(side) {
-  var spec = SPECS[S.pair], q = S.quotes[S.pair], lotVal = clampLots(S.lots);
-  var used = usedMarginOf(S.positions, S.leverage), floating = floatingOf(S.positions, S.quotes);
-  var free = S.balance + floating - used;
-  var required = lotVal !== null ? notionalUsd(spec, lotVal, (q.ask + q.bid) / 2) / S.leverage : 0;
+  var spec = SPECS[S.pair], q = S.quotes[S.pair], type = S.orderType || "market";
+  var slDist = parsePips(S.slPips), tpDist = parsePips(S.tpPips), dir = side === "buy" ? 1 : -1;
+  var entry, lotVal, sl, tp, used, floating, free, required, openedAt, oid, levels;
+  if (type === "market") entry = roundPrice(spec, side === "buy" ? q.ask : q.bid);
+  else {
+    entry = roundPrice(spec, Number(S.limitPrice));
+    if (!isFinite(entry)) { setNotice("Enter a limit or stop price."); return; }
+  }
+  sl = slDist === null ? null : roundPrice(spec, entry - dir * slDist * spec.pip);
+  tp = tpDist === null ? null : roundPrice(spec, entry + dir * tpDist * spec.pip);
+  if (slDist && S.riskPct) lotVal = riskLots(spec, entry, sl, S.balance, S.riskPct, q.mid);
+  else lotVal = clampLots(S.lots);
+  used = usedMarginOf(S.positions, S.leverage, S.quotes);
+  floating = floatingOf(S.positions, S.quotes);
+  free = S.balance + floating - used;
+  required = lotVal !== null ? notionalUsd(spec, lotVal, type === "market" ? (q.ask + q.bid) / 2 : entry) / S.leverage : 0;
   if (lotVal === null || free < required) { setNotice("Not enough free margin for that lot size, or the lot size is outside 0.01–10."); return; }
-  var entry = side === "buy" ? q.ask : q.bid, slDist = parsePips(S.slPips), tpDist = parsePips(S.tpPips), dir = side === "buy" ? 1 : -1;
-  var openedAt = S.engine.pairs[S.pair].forming.t, sl = slDist === null ? null : entry - dir * slDist * spec.pip, tp = tpDist === null ? null : entry + dir * tpDist * spec.pip, oid = String(S.nextId++);
+  if (type !== "market") {
+    openedAt = S.engine.pairs[S.pair].forming.t; oid = String(S.nextId++);
+    S.positions.push({ id: oid, pair: S.pair, side: side, lots: lotVal, entry: entry, sl: sl, tp: tp, leverage: S.leverage, openedAt: openedAt, status: "pending", type: type, tf: S.tf, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null });
+    journalEvent({ time: openedAt, event: "pending", pair: S.pair, tf: S.tf, side: side, entry: entry, sl: sl, tp: tp, lots: lotVal, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null, result: "pending", reason: type, id: oid });
+    setNotice(null); renderUI(); persist(); updateNavButtons();
+    return;
+  }
+  openedAt = S.engine.pairs[S.pair].forming.t; oid = String(S.nextId++);
   S.positions.push({ id: oid, pair: S.pair, side: side, lots: lotVal, entry: entry, sl: sl, tp: tp, leverage: S.leverage, openedAt: openedAt, status: "open", type: "market", tf: S.tf, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null });
   journalEvent({ time: openedAt, event: "fill", pair: S.pair, tf: S.tf, side: side, entry: entry, sl: sl, tp: tp, lots: lotVal, rr: (sl != null && tp != null) ? rrOf(entry, sl, tp) : null, result: "open", reason: "market", id: oid });
   setNotice(null); renderUI(); persist();
@@ -3345,9 +3741,12 @@ function closeOne(id) {
 function resetAccount() {
   var raw = Number(S.startDraft), nextStart = Math.round(raw * 100) / 100;
   S.startBalance = nextStart; S.startDraft = String(nextStart); S.positions = []; S.history = []; S.journal = []; S.balance = nextStart;
+  S.orderType = "market"; S.limitPrice = "";
   var inp = document.getElementById("inp-start");
   if (inp) inp.value = S.startDraft;
   lastPosSig = ""; lastHistSig = "";
+  if (typeof syncTicketTypeUi === "function") syncTicketTypeUi();
+  if (typeof syncDockTicket === "function") syncDockTicket();
   setNotice(null); renderUI(); persist();
 }
 function closeActionConfirm() {
@@ -3774,6 +4173,8 @@ function startSession(engine, saved) {
     hideDrawings: !!(saved && saved.hideDrawings),
     stayInTool: !saved || saved.stayInTool !== false,
     riskPct: saved && saved.riskPct != null && saved.riskPct !== "" ? String(saved.riskPct) : "1",
+    orderType: saved && (saved.orderType === "limit" || saved.orderType === "stop") ? saved.orderType : "market",
+    limitPrice: saved && saved.limitPrice != null ? String(saved.limitPrice) : "",
     journal: saved && Array.isArray(saved.journal) ? saved.journal : [],
     nextOrderId: (saved && saved.nextOrderId) || 1,
     lockAll: !!(saved && saved.lockAll),
