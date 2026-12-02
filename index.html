@@ -752,7 +752,7 @@ var CHART = {
   rsiGuide: "#9E9E9E", bid: "#555555", entry: "#0D47A1", sl: "#B71C1C", tp: "#1B5E20",
   labelBg: "#ffffff", labelBorder: "#BDBDBD", selected: "#0D47A1", drawing: "#333333",
   fib: "#0B5CAB", fibMid: "#C44B00", measureFill: "rgba(13, 71, 161, 0.12)",
-  riskFill: "rgba(183, 28, 28, 0.16)", rewardFill: "rgba(27, 94, 32, 0.16)",
+  riskFill: "rgba(183, 28, 28, 0.06)", rewardFill: "rgba(27, 94, 32, 0.06)", riskStroke: "rgba(183, 28, 28, 0.5)", rewardStroke: "rgba(27, 94, 32, 0.5)",
   handle: "#111111", handleBorder: "#ffffff", lastTagBg: "#111111", lastTagInk: "#ffffff", crosshair: "#424242"
 };
 
@@ -1887,6 +1887,12 @@ function handlePts(d, layout) {
   if (d.c) pts.push({ handle: "c", x: xOfTime(layout, d.c.t), y: yOfPrice(layout, d.c.p) });
   if (d.kind === "hline" || d.kind === "hray") pts[0].x = layout.padL + layout.plotW / 2;
   if (d.kind === "vline") pts[0].y = layout.padT + layout.plotH / 2;
+  if ((d.kind === "long" || d.kind === "short") && d.b && d.c) {
+    var g = positionBoxGeom(layout, d);
+    pts[0] = { handle: "a", x: g.left, y: yOfPrice(layout, d.a.p) };
+    pts[1] = { handle: "b", x: g.right, y: yOfPrice(layout, d.b.p) };
+    pts[2] = { handle: "c", x: g.right, y: yOfPrice(layout, d.c.p) };
+  }
   return pts;
 }
 function hitDrawing(d, layout, x, y) {
@@ -1917,7 +1923,15 @@ function hitDrawing(d, layout, x, y) {
     }
     return distToSeg(x, y, xa, ya, xb, yb) <= 7 ? "body" : null;
   }
-  if (d.kind === "rect" || d.kind === "measure" || d.kind === "long" || d.kind === "short") {
+  if (d.kind === "long" || d.kind === "short") {
+    var pg = positionBoxGeom(layout, d), yTpHit = d.c ? yOfPrice(layout, d.c.p) : yb;
+    lft = pg.left - 4; rgt = pg.right + 4;
+    top = Math.min(ya, yb, yTpHit) - 4; bot = Math.max(ya, yb, yTpHit) + 4;
+    if (x >= lft && x <= rgt && y >= top && y <= bot) return "body";
+    if (d._labelRect && x >= d._labelRect.x && x <= d._labelRect.x + d._labelRect.w && y >= d._labelRect.y && y <= d._labelRect.y + d._labelRect.h) return "body";
+    return null;
+  }
+  if (d.kind === "rect" || d.kind === "measure") {
     lft = Math.min(xa, xb) - 4; rgt = Math.max(xa, xb) + 4;
     top = Math.min(ya, yb) - 4; bot = Math.max(ya, d.c ? yOfPrice(layout, d.c.p) : yb) + 4;
     if (x >= lft && x <= rgt && y >= top && y <= bot) return "body";
@@ -1966,9 +1980,70 @@ function measureLabel(spec, series, a, b) {
   var dp = b.p - a.p, pips = dp / spec.pip, pct = a.p !== 0 ? (dp / a.p) * 100 : 0, bars = barsBetween(series, a.t, b.t), sign = dp > 0 ? "+" : "";
   return [sign + formatPrice(spec, dp) + "  (" + formatPips(pips) + " pips)", sign + pct.toFixed(2) + "%", bars + (bars === 1 ? " bar" : " bars") + "  ·  " + formatDuration(b.t - a.t)];
 }
-function positionLabel(spec, lots, pipVal, entry, sl, tp, status) {
+function positionLabel(spec, lots, pipVal, entry, sl, tp, status, compactText) {
   var riskPips = Math.abs(entry - sl) / spec.pip, rewPips = Math.abs(tp - entry) / spec.pip, rr = riskPips > 0 ? rewPips / riskPips : 0;
-  return [(status === "pending" ? "Pending  " : "") + "Entry " + formatPrice(spec, entry), "SL " + formatPrice(spec, sl) + "  ·  " + formatPips(-riskPips) + " pips  ·  " + formatUsd(riskPips * pipVal * lots), "TP " + formatPrice(spec, tp) + "  ·  " + formatPips(rewPips) + " pips  ·  " + formatUsd(rewPips * pipVal * lots), "R:R  1:" + rr.toFixed(2) + "  ·  " + lots.toFixed(2) + " lot  ·  " + formatUsd(rewPips * pipVal * lots) + " reward"];
+  var prefix = status === "pending" ? "Pend " : "";
+  if (compactText === "mini") return [prefix + formatPrice(spec, entry) + "  1:" + rr.toFixed(2)];
+  if (compactText) return [prefix + formatPrice(spec, entry) + "  1:" + rr.toFixed(2), "SL " + formatPips(-riskPips) + "  TP " + formatPips(rewPips)];
+  return [prefix + formatPrice(spec, entry) + "  1:" + rr.toFixed(2) + "  " + lots.toFixed(2) + " lot", "SL " + formatPips(-riskPips) + "  " + formatUsd(-(riskPips * pipVal * lots)) + "   TP " + formatPips(rewPips) + "  " + formatUsd(rewPips * pipVal * lots)];
+}
+var POS_BOX_BARS = 9;
+function positionBoxGeom(layout, d) {
+  var slot = layout.slot || 8, plotL = layout.padL, plotR = layout.padL + layout.plotW;
+  var entryX = xOfTime(layout, d.a.t);
+  var lastX = layout.lastT != null ? xOfTime(layout, layout.lastT) : (plotR - (layout.padFrac != null ? layout.padFrac : 0.3) * layout.plotW);
+  var left = Math.max(entryX, lastX);
+  if (left < plotL) left = plotL;
+  var defaultW = POS_BOX_BARS * slot, userRight = d.b ? xOfTime(layout, d.b.t) : (left + defaultW);
+  var maxRight = plotR - 2, wid;
+  if (userRight > left + slot && userRight > lastX + slot) wid = userRight - left;
+  else wid = defaultW;
+  wid = Math.max(2 * slot, Math.min(wid, Math.max(2 * slot, maxRight - left)));
+  return { left: left, width: wid, right: left + wid, entryX: entryX, lastX: lastX, slot: slot };
+}
+function positionLabelFontPx() { return isCompact() ? 12 : 11; }
+function measureLabelSize(ctx, lines, fontPx) {
+  var w = 0, i;
+  ctx.font = fontPx + "px ui-monospace, Consolas, monospace";
+  for (i = 0; i < lines.length; i++) w = Math.max(w, ctx.measureText(lines[i]).width);
+  return { w: w + 10, h: lines.length * (fontPx + 3) + 6, fontPx: fontPx, lineH: fontPx + 3 };
+}
+function placePositionLabel(layout, geom, size, ya, ySl, yTp) {
+  var plotL = layout.padL, plotR = layout.padL + layout.plotW - 1, plotT = layout.padT, plotB = layout.padT + layout.plotH;
+  var w = size.w, h = size.h, lastX = geom.lastX, minX = Math.max(plotL, lastX + 2), x, y;
+  y = ya - h / 2;
+  if (y < plotT) y = plotT;
+  if (y + h > plotB) y = Math.max(plotT, plotB - h);
+  x = geom.right + 6;
+  if (x + w > plotR) x = plotR - w;
+  if (x < minX) x = minX;
+  if (x + w > plotR) x = Math.max(minX, plotR - w);
+  if (x < minX) x = minX;
+  if (x + w > plotR) w = Math.max(24, plotR - x);
+  return { x: x, y: y, w: w, h: h, fontPx: size.fontPx, lineH: size.lineH };
+}
+function fillPositionLabel(ctx, layout, d, ya, ySl, yTp, spec, lots, pipVal, status) {
+  var geom = positionBoxGeom(layout, d), fontPx = positionLabelFontPx();
+  var avail = (layout.padL + layout.plotW - 1) - (geom.lastX + 2);
+  var lines = positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p, status, false);
+  var size = measureLabelSize(ctx, lines, fontPx);
+  if (size.w > Math.max(48, avail - 8)) {
+    lines = positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p, status, true);
+    size = measureLabelSize(ctx, lines, fontPx);
+  }
+  if (size.w > Math.max(48, avail - 8)) {
+    lines = positionLabel(spec, lots, pipVal, d.a.p, d.b.p, d.c.p, status, "mini");
+    size = measureLabelSize(ctx, lines, fontPx);
+  }
+  var box = placePositionLabel(layout, geom, size, ya, ySl, yTp), i;
+  d._labelRect = { x: box.x, y: box.y, w: box.w, h: box.h, left: box.x, right: box.x + box.w, top: box.y, bottom: box.y + box.h };
+  ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fillRect(box.x, box.y, box.w, box.h);
+  ctx.strokeStyle = CHART.labelBorder; ctx.lineWidth = 1; ctx.strokeRect(box.x, box.y, box.w, box.h);
+  ctx.fillStyle = CHART.ink; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  ctx.font = box.fontPx + "px ui-monospace, Consolas, monospace";
+  for (i = 0; i < lines.length; i++) ctx.fillText(lines[i], box.x + 5, box.y + 3 + i * box.lineH);
+  return box;
 }
 function fillLabel(ctx, x, y, lines) {
   var w = 0, i, h, bx, by;
@@ -2056,17 +2131,20 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
       if (sty.showLabel) fillLabel(ctx, Math.min(xa, xb), Math.min(ya, yb), measureLabel(spec, series, d.a, d.b));
     } else if (d.b && d.c && (d.kind === "long" || d.kind === "short")) {
-      xb = xOfTime(layout, d.b.t); ySl = yOfPrice(layout, d.b.p); yTp = yOfPrice(layout, d.c.p);
-      lft = Math.min(xa, xb); wid = Math.abs(xb - xa) || 40;
+      var pg = positionBoxGeom(layout, d);
+      ySl = yOfPrice(layout, d.b.p); yTp = yOfPrice(layout, d.c.p);
+      lft = pg.left; wid = pg.width;
+      ctx.setLineDash([]);
       ctx.fillStyle = CHART.riskFill; ctx.fillRect(lft, Math.min(ya, ySl), wid, Math.abs(ySl - ya) || 1);
       ctx.fillStyle = CHART.rewardFill; ctx.fillRect(lft, Math.min(ya, yTp), wid, Math.abs(yTp - ya) || 1);
-      ctx.strokeStyle = CHART.sl; ctx.strokeRect(lft, Math.min(ya, ySl), wid, Math.abs(ySl - ya) || 1);
-      ctx.strokeStyle = CHART.tp; ctx.strokeRect(lft, Math.min(ya, yTp), wid, Math.abs(yTp - ya) || 1);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = CHART.riskStroke || CHART.sl; ctx.strokeRect(lft, Math.min(ya, ySl), wid, Math.abs(ySl - ya) || 1);
+      ctx.strokeStyle = CHART.rewardStroke || CHART.tp; ctx.strokeRect(lft, Math.min(ya, yTp), wid, Math.abs(yTp - ya) || 1);
       ctx.strokeStyle = CHART.entry; ctx.beginPath(); ctx.moveTo(lft, ya); ctx.lineTo(lft + wid, ya); ctx.stroke();
       if (sty.showLabel) {
         var ord = d.orderId ? findOrder(d.orderId) : null;
-        fillLabel(ctx, lft, Math.min(ya, ySl, yTp), positionLabel(spec, ord ? ord.lots : lots, pipVal, d.a.p, d.b.p, d.c.p, ord && ord.status));
-      }
+        fillPositionLabel(ctx, layout, d, ya, ySl, yTp, spec, ord ? ord.lots : lots, pipVal, ord && ord.status);
+      } else d._labelRect = null;
     }
     ctx.setLineDash([]);
     if (selected && !(S && S.hideDrawings)) {
@@ -3567,7 +3645,7 @@ function placeChartTrade(opts) {
   q = S.quotes[S.pair];
   spec = SPECS[S.pair];
   nowT = S.engine.pairs[S.pair].forming.t;
-  widthMs = (TF_MS[S.tf] || 86400000) * 8;
+  widthMs = (TF_MS[S.tf] || 86400000) * 9;
   if (t == null) t = nowT + widthMs / 8;
   mid = (q.ask + q.bid) / 2;
   if (action === "buy-market") { side = "buy"; type = "market"; price = q.ask; }
