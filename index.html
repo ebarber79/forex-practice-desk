@@ -512,6 +512,31 @@
     #ctrl-row { display: none; }
     #top-overflow { width: min(340px, calc(100vw - 12px)); right: 4px; }
   }
+  #replay-bar {
+    position: absolute; z-index: 13; top: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px;
+    padding: 4px 6px; background: #fff; border: 1px solid #d0d0d0; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.14); font-size: 12px; color: #111;
+    max-width: calc(100% - 140px); touch-action: manipulation; user-select: none;
+  }
+  #replay-bar[hidden] { display: none; }
+  #replay-bar button { min-width: 34px; min-height: 30px; padding: 0 8px; font-size: 12px; line-height: 1; border: 1px solid #cfcfcf; background: #fff; color: #111; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  #replay-bar button svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+  #replay-bar button.on { background: #111; color: #fff; border-color: #111; }
+  #replay-bar select { min-height: 30px; font-size: 12px; padding: 0 4px; border: 1px solid #cfcfcf; border-radius: 6px; background: #fff; color: #111; }
+  #replay-bar .rp-tag { font-weight: 700; letter-spacing: 0.05em; font-size: 11px; background: #111; color: #fff; border-radius: 4px; padding: 3px 6px; }
+  #replay-bar .rp-time { font-variant-numeric: tabular-nums; color: #111; font-weight: 600; }
+  #replay-bar .rp-hint, #replay-bar .rp-msg { color: #444; max-width: 260px; }
+  #replay-bar .rp-msg { color: #8a4b00; }
+  #replay-bar .rp-msg:empty { display: none; }
+  .tv-icon.replay-on { background: #111; color: #fff; }
+  @media (max-width: 700px), (pointer: coarse) {
+    #replay-bar { left: 62px; right: 54px; transform: none; max-width: none; padding: 3px; gap: 3px; top: 6px; }
+    #replay-bar button { min-width: 36px; min-height: 36px; padding: 0 5px; }
+    #replay-bar select { min-height: 36px; }
+    #replay-bar .rp-time { font-size: 11px; }
+    #replay-bar .rp-hint { font-size: 11px; max-width: none; }
+  }
 </style>
 </head>
 <body>
@@ -558,6 +583,7 @@
           </div>
         </div>
         <div id="ctx-bar" aria-label="Drawing settings"></div>
+        <div id="replay-bar" role="toolbar" aria-label="Bar replay" hidden></div>
         <div id="tool-anchors"></div>
         <div class="zoom-btns">
           <button type="button" id="zoom-in" title="Zoom in">+</button>
@@ -1939,7 +1965,8 @@ function iconSvg(id) {
     orient: '<path d="M5 6 H15 M5 10 H12 M5 14 H15"/>',
     collapse: '<path d="M6 10 H14"/>',
     reset: '<path d="M6 7 A5 5 0 1 0 10 5"/><path d="M6 7 H9 M6 7 V4"/>',
-    stay: '<path d="M8 3 H12 L13 8 L16 10 V12 H11 V17 H9 V12 H4 V10 L7 8 Z"/>'
+    stay: '<path d="M8 3 H12 L13 8 L16 10 V12 H11 V17 H9 V12 H4 V10 L7 8 Z"/>',
+    replay: '<path d="M3.5 10 A6.5 6.5 0 1 0 5.4 5.4"/><path d="M3.5 3.5 V7 H7"/><path d="M8.6 7.2 L13 10 L8.6 12.8 Z" fill="currentColor" stroke="none"/>'
   };
   return '<svg viewBox="0 0 20 20" aria-hidden="true">' + (paths[id] || paths.trend) + "</svg>";
 }
@@ -2268,14 +2295,20 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
 var S = null;
 
 var snapBusy = false, snapDirty = false;
+function persistBook() {
+  var rp = S.replay, L;
+  if (!rp) return { engine: S.engine, balance: S.balance, positions: S.positions, history: S.history, drawings: S.drawings, journal: S.journal || [], nextId: S.nextId, drawId: S.drawId, nextOrderId: S.nextOrderId || 1, playing: S.playing };
+  L = rp.live;
+  return { engine: rp.liveEngine, balance: L.balance, positions: L.positions, history: L.history, drawings: rpMergedDrawings(), journal: L.journal, nextId: L.nextId, drawId: S.drawId, nextOrderId: L.nextOrderId || 1, playing: rp.wasPlaying };
+}
 function persistState(engineSnap) {
   if (!S) return;
-  var pe0 = S.engine.pairs[PAIR_IDS[0]];
+  var B = persistBook(), pe0 = B.engine.pairs[PAIR_IDS[0]];
   saveSaved({
-    v: 3, seed: S.engine.seed, startBalance: S.startBalance, balance: S.balance, leverage: S.leverage,
+    v: 3, seed: B.engine.seed, startBalance: S.startBalance, balance: B.balance, leverage: S.leverage,
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
     showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, showDayLines: S.showDayLines !== false, magnet: S.magnet, favorites: S.favorites.slice(),
-    nextId: S.nextId, drawId: S.drawId, positions: S.positions, history: S.history, drawings: S.drawings, playing: S.playing,
+    nextId: B.nextId, drawId: B.drawId, positions: B.positions, history: B.history, drawings: B.drawings, playing: B.playing,
     fibPrefs: cloneFibPrefs(S.fibPrefs),
     fibExtPrefs: cloneFibPrefs(S.fibExtPrefs),
     toolbar: cloneToolbar(S.toolbar),
@@ -2285,8 +2318,8 @@ function persistState(engineSnap) {
     riskPct: S.riskPct == null ? "1" : String(S.riskPct),
     orderType: S.orderType || "market",
     limitPrice: S.limitPrice || "",
-    journal: S.journal || [],
-    nextOrderId: S.nextOrderId || 1,
+    journal: B.journal,
+    nextOrderId: B.nextOrderId,
     lockAll: !!S.lockAll,
     dockOpen: !!S.dockOpen,
     rightPadFrac: currentPadFrac(),
@@ -2298,7 +2331,7 @@ function queueEngineSnap() {
   if (snapBusy) { snapDirty = true; return; }
   if (typeof CompressionStream === "undefined" || !S) return;
   snapBusy = true;
-  snapshotEngineAsync(S.engine).then(function (snap) {
+  snapshotEngineAsync(rpLiveEngine()).then(function (snap) {
     snapBusy = false;
     if (snap) S._engineSnap = snap;
     if (S) persistState(S._engineSnap);
@@ -2311,7 +2344,7 @@ function persist() {
 }
 function persistAndWait() {
   if (typeof CompressionStream === "undefined") { persist(); return Promise.resolve(); }
-  return snapshotEngineAsync(S.engine).then(function (snap) {
+  return snapshotEngineAsync(rpLiveEngine()).then(function (snap) {
     if (snap) S._engineSnap = snap;
     persistState(S._engineSnap);
   });
@@ -2642,6 +2675,19 @@ function drawChart() {
   var q = S.quotes[S.pair], lots = clampLots(S.lots) || 0.1, pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
   drawDrawings(ctx, layout, shown, S.selectedId, spec, series, lots, pipVal);
   if (S.quick) drawDrawings(ctx, layout, [{ id: "quick", pair: S.pair, kind: "measure", a: S.quick.a, b: S.quick.b }], null, spec, series, lots, pipVal);
+  if (S.replayPick && S.hover && S.hover.x >= padL && S.hover.x <= padL + plotW) {
+    ctx.save();
+    ctx.fillStyle = "rgba(17,17,17,0.06)"; ctx.fillRect(S.hover.x, padT, padL + plotW - S.hover.x, plotH);
+    ctx.strokeStyle = "rgba(17,17,17,0.85)"; ctx.lineWidth = 1; ctx.setLineDash([5, 3]);
+    ctx.beginPath(); ctx.moveTo(S.hover.x, padT); ctx.lineTo(S.hover.x, padT + plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif"; ctx.textBaseline = "middle";
+    var rtxt = "Start replay here", rtw = ctx.measureText(rtxt).width + 12, rx = Math.min(Math.max(padL + 2, S.hover.x - rtw / 2), padL + plotW - rtw - 2);
+    var ry0 = padT + Math.round(plotH * 0.5);
+    ctx.fillStyle = "#111"; ctx.fillRect(rx, ry0, rtw, 18);
+    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(rtxt, rx + 6, ry0 + 9);
+    ctx.restore();
+  }
   ctx.setLineDash([4, 4]);
   var tradeLines = [
     { price: q.bid, color: CHART.bid, label: "Bid" },
@@ -2763,13 +2809,13 @@ function renderUI() {
   var totalPnl = equity - S.startBalance;
   var pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
 
-  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + " · seed " + S.engine.seed + " · times in Eastern Time · empty space after the latest candle is for future analysis · the chart follows the latest candle unless you pan (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan · double-click a Fib for its settings";
+  document.getElementById("chart-caption").textContent = "Simulated " + spec.label + (S.replay ? " · BAR REPLAY (separate practice account)" : "") + " · seed " + S.engine.seed + " · times in Eastern Time · empty space after the latest candle is for future analysis · the chart follows the latest candle unless you pan (use » to jump forward) · A auto-scales price · scroll or pinch to zoom · drag the plot to pan · double-click a Fib for its settings";
   document.getElementById("quotes").innerHTML = "<span>" + spec.label + "</span><span><small>Bid </small>" + formatPrice(spec, q.bid) + "</span><span><small>Ask </small>" + formatPrice(spec, q.ask) + "</span><small>Spread " + (q.spreadPips != null ? q.spreadPips : spec.spreadPips).toFixed(1) + " pips · pip value " + formatUsd(pipVal) + " / lot · " + S.tf + "</small>";
   document.getElementById("chart-box").className = "chart-box" + (S.showRsi ? " rsi-on" : "");
 
   var cls = function (n, good) { return n > 0 ? "up" : n < 0 ? "down" : ""; };
   document.getElementById("metrics").innerHTML = [
-    ["Balance", formatUsd(S.balance), ""],
+    [S.replay ? "Balance (replay)" : "Balance", formatUsd(S.balance), ""],
     ["Equity", formatUsd(equity), marginCall ? "down" : cls(totalPnl)],
     ["Used margin", formatUsd(used), ""],
     ["Free margin", formatUsd(free), free < 0 ? "down" : ""],
@@ -2853,6 +2899,7 @@ function maybeApplySwap(t0, t1) {
 
 function tickLoop(now) {
   if (!S) return;
+  if (S.replay) { rpTick(now); S.raf = requestAnimationFrame(tickLoop); return; }
   if (S.playing) {
     var mul = SPEED_MUL[S.speed], step = TICK_MS / mul;
     if (typeof document !== "undefined" && document.hidden) { S.lastTick = now; S.acc = 0; }
@@ -2936,7 +2983,7 @@ function initControls() {
       gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
     });
     gapHtml += "</div>";
-    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button>" +
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button><button type='button' id='btn-replay-more'>Bar replay</button>" +
       "<label class='toggle'><input type='checkbox' id='tog-day-lines'" + (S.showDayLines !== false ? " checked" : "") + "> Day lines</label>" + gapHtml;
   }
   if (left) {
@@ -2944,8 +2991,8 @@ function initControls() {
       "<label class='field'>TF<select id='tf-all'>" + TF_VALUES.map(function (v) { return "<option value='" + v + "'" + (v === S.tf ? " selected" : "") + ">" + (v === "1s" ? "1s (interpolated)" : v) + "</option>"; }).join("") + "</select></label>";
   }
   if (right) {
-    right.innerHTML = "<label class='field'>Speed<select id='speed-sel'>" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + (v === "1x" ? "1x (real time)" : v) + "</option>"; }).join("") + "</select></label>" +
-      "<button type='button' id='btn-play'>" + (S.playing ? "Pause" : "Play") + "</button>";
+    right.innerHTML = "<label class='field'>Speed<select id='speed-sel'" + (S.replay ? " disabled title='Live speed is paused during replay. Use the replay speed.'" : "") + ">" + ["0.5x","1x","5x","20x","100x"].map(function (v) { return "<option value='" + v + "'" + (v === S.speed ? " selected" : "") + ">" + (v === "1x" ? "1x (real time)" : v) + "</option>"; }).join("") + "</select></label>" +
+      "<button type='button' id='btn-play'>" + ((S.replay ? S.replay.playing : S.playing) ? "Pause" : "Play") + "</button>";
   }
 
   document.getElementById("ind-row").innerHTML =
@@ -2975,10 +3022,12 @@ function initControls() {
 function bindOnce() {
   document.getElementById("top-bar").addEventListener("click", function (e) {
     var t = e.target, tf = t.getAttribute && t.getAttribute("data-tf");
+    if (tf && S.replay && tf === "1s") { rpSay("1s candles are not available in replay. Use 1m or higher."); return; }
     if (tf) { S.tf = tf; resetView(); initControls(); drawChart(); renderUI(); persist(); }
   });
   document.getElementById("top-bar").addEventListener("change", function (e) {
     var id = e.target.id;
+    if (id === "tf-all" && S.replay && e.target.value === "1s") { rpSay("1s candles are not available in replay. Use 1m or higher."); initControls(); return; }
     if (id === "tf-all") { S.tf = e.target.value; resetView(); initControls(); drawChart(); renderUI(); persist(); }
     if (id === "pair-sel") { S.pair = e.target.value; resetView(); S.selectedId = null; initControls(); drawChart(); renderUI(); persist(); }
     if (id === "speed-sel") { S.speed = e.target.value; persist(); }
@@ -2986,6 +3035,7 @@ function bindOnce() {
   });
   document.getElementById("top-bar").addEventListener("click", function (e) {
     var gapBtn = e.target.closest && e.target.closest("[data-gap]");
+    if (e.target.id === "btn-play" && S.replay) { replayTogglePlay(); return; }
     if (e.target.id === "btn-play") {
       S.playing = !S.playing; S.lastTick = 0; S.acc = 0;
       e.target.textContent = S.playing ? "Pause" : "Play";
@@ -2993,6 +3043,11 @@ function bindOnce() {
     }
     if (e.target.id === "btn-seed") requestNewSeed();
     if (e.target.id === "btn-export-journal-more") exportJournalCsv();
+    if (e.target.id === "btn-replay-more") {
+      var ovp = document.getElementById("top-overflow");
+      if (ovp) { ovp.classList.remove("open"); ovp.setAttribute("hidden", ""); }
+      replayToggleUi();
+    }
     if (gapBtn) { setRightPadFrac(gapBtn.getAttribute("data-gap")); }
     if (e.target.id === "btn-fav") {
       var ix = S.favorites.indexOf(S.tf);
@@ -3073,6 +3128,7 @@ function bindOnce() {
       return;
     }
     if (tool) { e.stopPropagation(); setTool(tool); return; }
+    if (t.id === "btn-replay") { e.stopPropagation(); replayToggleUi(); return; }
     if (t.id === "btn-stay") { S.stayInTool = !S.stayInTool; renderToolbar(); persist(); return; }
     if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
     if (t.id === "btn-lock-all") { S.lockAll = !S.lockAll; renderToolbar(); updateContextBar(); persist(); }
@@ -3181,6 +3237,7 @@ function bindOnce() {
   }
   guardMenu(document.getElementById("tv-toolbar"));
   guardMenu(document.getElementById("ctx-bar"));
+  guardMenu(document.getElementById("replay-bar"));
   guardMenu(document.getElementById("fib-panel"));
   guardMenu(document.getElementById("bottom-dock"));
   guardMenu(document.getElementById("action-confirm"));
@@ -3258,7 +3315,7 @@ function bindOnce() {
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
   var opts = { passive: false, capture: true };
   function isUiChrome(el) {
-    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
+    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #replay-bar, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
   }
   function isEmptyChartTarget(el) {
     return !!(el && (el.id === "chart" || el.tagName === "CANVAS"));
@@ -3373,6 +3430,7 @@ function onPointerDown(e) {
     }
     return;
   }
+  if (S.replayPick) { S.drag = { mode: "rpick", x: p.x }; S.hover = { i: indexAtX(layout, p.x), x: p.x, y: p.y }; scheduleDraw(); return; }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
   if (isTouch && S.tool === "cursor") {
     S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor", _moved: false };
@@ -3424,6 +3482,7 @@ function onPointerMove(e) {
   if (!layout || !layout.vis.length) return;
   p = boxXY(e);
   S.hover = { i: indexAtX(layout, p.x), x: p.x, y: p.y };
+  if (S.drag && S.drag.mode === "rpick") { S.drag.x = p.x; scheduleDraw(); return; }
   if (!S.drag) {
     p.box.style.cursor = onPriceAxis(layout, p.x) ? "ns-resize" : onTimeAxis(layout, p.y) ? "ew-resize" : (S.tool === "cursor" ? "crosshair" : "cell");
     scheduleDraw();
@@ -3503,6 +3562,14 @@ function onPointerUp(e) {
   if (S && S._suppressNextUp) { S._suppressNextUp = false; S.drag = null; return; }
   S.drag = null;
   if (!drag) return;
+  if (drag.mode === "rpick") {
+    p = e ? boxXY(e) : { x: drag.x };
+    if (S.layout) {
+      var rpi = indexAtX(S.layout, p.x);
+      replayPickAt(rpi >= 0 ? S.layout.vis[rpi].t : timeAtX(S.layout, p.x));
+    }
+    return;
+  }
   if (drag.mode === "pending") {
     p = e ? boxXY(e) : null;
     if (drag.intent === "cursor" || S.tool === "cursor") {
@@ -3674,6 +3741,10 @@ function journalEvent(row) {
   if (!S.journal) S.journal = [];
   S.journal.unshift(row);
   if (S.journal.length > 500) S.journal.length = 500;
+  if (S.replay) {
+    S.replay.events += 1;
+    S.replay.eventIdx = S.replay.evalIdx != null ? S.replay.evalIdx : S.replay.idx;
+  }
 }
 function exportJournalCsv() {
   var header = "Time,Event,Pair,Timeframe,Side,Entry,SL,TP,Lots,R:R,Exit,Pips,USD,Result,Reason\n";
@@ -3953,6 +4024,7 @@ function openActionConfirm(message, onOk) {
   if (el) { el.hidden = false; el.classList.add("open"); }
 }
 function requestResetAccount() {
+  if (S.replay) { setNotice("Exit replay first. Reset account only applies to your live account."); return; }
   var raw = Number(S.startDraft);
   if (!(isFinite(raw) && raw >= 100 && raw <= 1000000)) {
     setNotice("Starting balance must be between $100 and $1,000,000. The account was not reset.");
@@ -3961,6 +4033,7 @@ function requestResetAccount() {
   openActionConfirm("Reset the account? This clears all open trades and history and restores the starting balance of " + formatUsd(Math.round(raw * 100) / 100) + ".", resetAccount);
 }
 function requestNewSeed() {
+  if (S.replay) { setNotice("Exit replay first. A new seed can only start from the live feed."); return; }
   openActionConfirm("Start a new random seed? Open trades will be closed at market, and drawings from this seed will be cleared because their prices will no longer match.", function () {
     if (S.positions.length) flattenAll("flatten");
     S.drawings = []; S.selectedId = null; S.draft = null; closeFibPanel();
@@ -4104,6 +4177,7 @@ function renderToolbar() {
   if (anchors) anchors.innerHTML = ahtml;
   if (actions) {
     actions.innerHTML =
+      "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.stayInTool !== false ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
@@ -4333,6 +4407,407 @@ function openFibPanel(id) {
 }
 function openDrawSettings(id) { openFibPanel(id); }
 
+/* ===== Bar replay (TradingView-style) =====
+   Replay swaps S.engine for a read-only "view" engine that only contains the minutes up to a cursor.
+   The real engine is frozen and is the only thing that is ever saved. Practice trades during replay use a
+   separate replay account. The live account, open trades, journal and drawings are stashed and restored on exit. */
+var RP_SPEEDS = { "0.5x": 0.5, "1x": 1, "2x": 2, "5x": 5, "10x": 10, "30x": 30 };
+var RP_SPEED_LIST = ["0.5x", "1x", "2x", "5x", "10x", "30x"];
+var RP_MIN_IDX = 120, RP_JUMP = 10;
+var rpMsgTimer = 0, rpMsgText = "";
+
+function rpLiveEngine() { return S && S.replay ? S.replay.liveEngine : (S ? S.engine : null); }
+function rpMinutes() { var le = rpLiveEngine(); return le.pairs[PAIR_IDS[0]].minutes; }
+function rpTf() { return S.tf === "1s" ? "1m" : S.tf; }
+function rpLastIdxBefore(arr, t) {
+  var lo = 0, hi = arr.length - 1, ans = -1, mid;
+  while (lo <= hi) { mid = (lo + hi) >> 1; if (arr[mid].t < t) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return ans;
+}
+function rpUnit(tf) {
+  if (tf === "1D") return { days: 1 };
+  if (tf === "1W") return { days: 5 };
+  if (tf === "1M") return { days: 21 };
+  return { ms: TF_MS[tf] || 60000 };
+}
+function prevSessionOpen(ms) {
+  var s = nextSessionOpen(ms - 4 * DAY_MS), nx, i;
+  for (i = 0; i < 10; i++) {
+    nx = nextSessionOpen(s + 1000);
+    if (nx > ms) break;
+    s = nx;
+  }
+  return s;
+}
+function rpBucketStart(tf, t) {
+  var u = rpUnit(tf), s, i;
+  if (u.ms) return Math.floor(t / u.ms) * u.ms;
+  s = prevSessionOpen(t);
+  for (i = 1; i < u.days; i++) s = prevSessionOpen(s - 1000);
+  return s;
+}
+function rpForwardTarget(tf, idx, M) {
+  var u = rpUnit(tf), tc = M[idx].t, e, i, target, guard = 0;
+  if (u.ms) {
+    e = (Math.floor(tc / u.ms) + 1) * u.ms;
+    target = rpLastIdxBefore(M, e);
+    while (target <= idx && guard++ < 600 && e < M[M.length - 1].t + u.ms) { e += u.ms; target = rpLastIdxBefore(M, e); }
+  } else {
+    e = nextSessionOpen(tc + 1000);
+    if (rpLastIdxBefore(M, e) <= idx) e = nextSessionOpen(e + 1000);
+    for (i = 1; i < u.days; i++) e = nextSessionOpen(e + 1000);
+    target = rpLastIdxBefore(M, e);
+  }
+  return Math.min(Math.max(target, idx), M.length - 1);
+}
+function rpBackTarget(tf, idx, M) {
+  return rpLastIdxBefore(M, rpBucketStart(tf, M[idx].t));
+}
+function rpIdxForClick(tf, t, M) {
+  var u = rpUnit(tf), e, s, i;
+  if (u.ms) e = (Math.floor(t / u.ms) + 1) * u.ms;
+  else { s = prevSessionOpen(t); e = s; for (i = 0; i < u.days; i++) e = nextSessionOpen(e + 1000); }
+  return rpLastIdxBefore(M, e);
+}
+function rpDays(lp, idx) {
+  var M = lp.minutes, bar = M[idx], stamp = fxSessionDayStamp(bar.t), days = lp.days, lo = 0, hi = days.length - 1, di = -1, mid, out, i0, j, cur, b, live;
+  while (lo <= hi) { mid = (lo + hi) >> 1; if (days[mid].t < stamp) { di = mid; lo = mid + 1; } else hi = mid - 1; }
+  out = days.slice(0, di + 1);
+  i0 = rpLastIdxBefore(M, prevSessionOpen(bar.t)) + 1;
+  if (i0 > idx) i0 = idx;
+  cur = { t: stamp, o: M[i0].o, h: M[i0].h, l: M[i0].l, c: bar.c };
+  for (j = i0 + 1; j <= idx; j++) { b = M[j]; if (b.h > cur.h) cur.h = b.h; if (b.l < cur.l) cur.l = b.l; }
+  live = days[di + 1];
+  if (live && live.t === stamp) cur.o = live.o;
+  out.push(cur);
+  return out;
+}
+function rpBuildEngine(live, idx) {
+  var e = { seed: live.seed, usdRng: null, replay: true, pairs: {} }, i, id, lp, bar;
+  for (i = 0; i < PAIR_IDS.length; i++) {
+    id = PAIR_IDS[i]; lp = live.pairs[id]; bar = lp.minutes[idx];
+    e.pairs[id] = { minutes: lp.minutes.slice(0, idx), forming: { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c }, seconds: [], days: rpDays(lp, idx), ticksInBar: 0, sigma: lp.sigma, anchor: lp.anchor };
+  }
+  return e;
+}
+function rpSetCursor(idx) {
+  var rp = S.replay;
+  S.engine = rpBuildEngine(rp.liveEngine, idx);
+  rp.idx = idx;
+  rp.atEnd = idx >= rpMinutes().length - 1;
+  S.quotes = allQuotes(S.engine);
+}
+function rpCursorTime() { var rp = S.replay; return rp ? rpMinutes()[rp.idx].t : null; }
+
+/* Sequence the minute's prices so SL/TP/pending orders are evaluated as the bar is revealed. */
+function rpEvaluate(k) {
+  var rp = S.replay, le = rp.liveEngine, i, id, pos, bar, prev, spec, slack, lv, lvls, j, touch = false, lo, hi, seq, pi, px, f, pe, up, pairBars = {};
+  if (!S.positions.length) return;
+  for (i = 0; i < S.positions.length && !touch; i++) {
+    pos = S.positions[i]; bar = le.pairs[pos.pair].minutes[k]; prev = le.pairs[pos.pair].minutes[k - 1] || bar; spec = SPECS[pos.pair];
+    slack = spec.pip * spec.spreadPips * 3;
+    lo = Math.min(bar.l, prev.c) - slack; hi = Math.max(bar.h, prev.c) + slack;
+    lvls = [pos.sl, pos.tp, pos.status === "pending" ? pos.entry : null];
+    for (j = 0; j < 3; j++) { lv = lvls[j]; if (lv != null && lv >= lo && lv <= hi) { touch = true; break; } }
+  }
+  seq = touch ? 4 : 1;
+  for (pi = 0; pi < seq; pi++) {
+    for (i = 0; i < PAIR_IDS.length; i++) {
+      id = PAIR_IDS[i]; bar = le.pairs[id].minutes[k]; up = bar.c >= bar.o; pe = S.engine.pairs[id];
+      if (seq === 1) { px = bar.c; f = pe.forming = { t: bar.t, o: bar.o, h: bar.h, l: bar.l, c: bar.c }; continue; }
+      if (pi === 0) { px = bar.o; pe.forming = { t: bar.t, o: bar.o, h: bar.o, l: bar.o, c: bar.o }; continue; }
+      px = pi === 1 ? (up ? bar.l : bar.h) : pi === 2 ? (up ? bar.h : bar.l) : bar.c;
+      f = pe.forming; f.c = px; if (px > f.h) f.h = px; if (px < f.l) f.l = px;
+    }
+    applyClosesAndStopout();
+  }
+}
+function rpAdvance(toIdx) {
+  var rp = S.replay, M = rpMinutes(), k, prevT, hasOpen, i;
+  toIdx = Math.min(toIdx, M.length - 1);
+  if (toIdx <= rp.idx) return false;
+  if (S.positions.length) {
+    for (k = rp.idx + 1; k <= toIdx; k++) {
+      if (!S.positions.length) break;
+      rp.evalIdx = k;
+      rpEvaluate(k);
+      hasOpen = false;
+      for (i = 0; i < S.positions.length; i++) if (S.positions[i].status !== "pending") { hasOpen = true; break; }
+      if (hasOpen) { prevT = M[k - 1].t; if (crossedRollover(prevT, M[k].t)) maybeApplySwap(prevT, M[k].t); }
+    }
+    rp.evalIdx = null;
+  }
+  rpSetCursor(toIdx);
+  return true;
+}
+function rpSay(text) {
+  rpMsgText = text || "";
+  if (rpMsgTimer) clearTimeout(rpMsgTimer);
+  if (text) rpMsgTimer = setTimeout(function () { rpMsgText = ""; rpRenderBar(); }, 5000);
+  rpRenderBar();
+}
+function rpRefresh(big) {
+  if (big) S.forceFit = true;
+  lastPosSig = ""; lastHistSig = "";
+  updateNavButtons();
+  rpRenderBar();
+  renderUI();
+  drawChart();
+}
+function rpFloor() {
+  var rp = S.replay;
+  return Math.max(RP_MIN_IDX, rp.events ? rp.eventIdx : -1);
+}
+function replayForward(n) {
+  var rp = S.replay, M, tf, target, i;
+  if (!rp) return false;
+  M = rpMinutes(); tf = rpTf();
+  if (rp.idx >= M.length - 1) { rp.atEnd = true; rpSetPlaying(false); rpSay("You're at the latest bar. Press Live to return to the live feed."); return false; }
+  target = rp.idx;
+  for (i = 0; i < (n || 1); i++) { if (target >= M.length - 1) break; target = rpForwardTarget(tf, target, M); }
+  rpAdvance(target);
+  if (rp.idx >= M.length - 1) { rp.atEnd = true; rpSetPlaying(false); rpSay("Reached the latest bar. Press Live to return to the live feed."); }
+  rpRefresh(n > 1);
+  return true;
+}
+function replayBack(n) {
+  var rp = S.replay, M, tf, target, nt, i, floor, blocked = false;
+  if (!rp) return false;
+  M = rpMinutes(); tf = rpTf(); floor = rpFloor(); target = rp.idx;
+  for (i = 0; i < (n || 1); i++) {
+    nt = rpBackTarget(tf, target, M);
+    if (nt < floor) { if (target > floor) target = floor; blocked = true; break; }
+    target = nt;
+  }
+  if (target >= rp.idx) {
+    rpSay(rp.events && rp.idx <= floor ? "Can't go back past a replay trade. Use Start to clear replay trades and restart." : "That's the earliest replay bar.");
+    return false;
+  }
+  rpSetPlaying(false);
+  rpSetCursor(target);
+  if (blocked) rpSay("Stopped at your replay trade. Going back further would change its result.");
+  rpRefresh(n > 1);
+  return true;
+}
+function replayRewind() { return replayBack(RP_JUMP); }
+function replayFastForward() { return replayForward(RP_JUMP); }
+function rpSetPlaying(on) {
+  var rp = S.replay;
+  if (!rp) return;
+  rp.playing = !!on; rp.last = 0; rp.acc = 0;
+  if (on && rp.idx >= rpMinutes().length - 1) rp.playing = false;
+  rpRenderBar();
+  var b = document.getElementById("btn-play");
+  if (b) b.textContent = rp.playing ? "Pause" : "Play";
+}
+function replayTogglePlay() { var rp = S.replay; if (rp) rpSetPlaying(!rp.playing); }
+function rpTick(now) {
+  var rp = S.replay, step, n = 0;
+  if (!rp.playing || S.replayPick) { rp.last = now; return; }
+  if (typeof document !== "undefined" && document.hidden) { rp.last = now; rp.acc = 0; return; }
+  if (!rp.last) rp.last = now;
+  rp.acc += now - rp.last; rp.last = now;
+  step = 1000 / (RP_SPEEDS[rp.speed] || 1);
+  while (rp.acc >= step && n < 4) {
+    rp.acc -= step; n++;
+    if (rp.idx >= rpMinutes().length - 1) { rpSetPlaying(false); break; }
+    rpAdvance(rpForwardTarget(rpTf(), rp.idx, rpMinutes()));
+    if (rp.idx >= rpMinutes().length - 1) { rp.atEnd = true; rpSetPlaying(false); rpSay("Reached the latest bar. Press Live to return to the live feed."); break; }
+  }
+  if (n) {
+    scheduleDraw();
+    if (!rp._uiAt || now - rp._uiAt > 200) { renderUI(); rpRenderBar(); rp._uiAt = now; }
+  }
+}
+function rpMergedDrawings() {
+  var rp = S.replay;
+  if (!rp) return S.drawings;
+  return rp.live.drawings.filter(function (d) { return d.orderId; }).concat(S.drawings.filter(function (d) { return !d.orderId; }));
+}
+function rpResetBook() {
+  var rp = S.replay;
+  S.positions = []; S.history = []; S.journal = []; S.balance = rp.startBalance;
+  S.drawings = S.drawings.filter(function (d) { return !d.orderId; });
+  S.selectedId = null; S.draft = null;
+  rp.events = 0; rp.eventIdx = -1;
+}
+function replayBegin(idx) {
+  var live = S.engine, rp;
+  S.replay = rp = {
+    liveEngine: live, idx: idx, startIdx: idx, speed: S.rpSpeed || "1x", playing: false, acc: 0, last: 0, events: 0, eventIdx: -1, evalIdx: null, atEnd: false,
+    wasPlaying: S.playing, startBalance: S.balance,
+    live: { balance: S.balance, positions: S.positions, history: S.history, journal: S.journal || [], drawings: S.drawings, nextId: S.nextId, nextOrderId: S.nextOrderId || 1 }
+  };
+  S.positions = []; S.history = []; S.journal = [];
+  S.drawings = S.drawings.filter(function (d) { return !d.orderId; });
+  S.selectedId = null; S.draft = null; S.quick = null; S.drag = null; S.replayPick = false;
+  S.playing = false; S.lastTick = 0; S.acc = 0;
+  if (S.tf === "1s") S.tf = "1m";
+  closeFibPanel(); hideTradeMenu(); setNotice(null);
+  rpSetCursor(idx);
+  resetView();
+  initControls(); renderToolbar();
+  rpRefresh(true);
+}
+function replayPickAt(t) {
+  var rp = S.replay, M = rpMinutes(), tf = rpTf(), idx, early = false;
+  if (!isFinite(t) || !M.length) return false;
+  if (!rp && t >= M[M.length - 1].t) { rpSay("Click a candle to the left of the latest one."); return false; }
+  idx = rpIdxForClick(tf, t, M);
+  if (idx < RP_MIN_IDX) { idx = RP_MIN_IDX; early = true; }
+  if (M.length < RP_MIN_IDX + 12) { rpSay("Not enough history yet to start a replay."); return false; }
+  if (!rp) {
+    idx = Math.min(idx, M.length - 2);
+    S.replayPick = false;
+    replayBegin(idx);
+    rpSay(early ? "Replay data starts here (the oldest minute bars kept)." : "");
+    return true;
+  }
+  idx = Math.min(idx, rp.idx);
+  S.replayPick = false;
+  if (rp.events) rpResetBook();
+  rpSetPlaying(false);
+  if (idx !== rp.idx) rpSetCursor(idx);
+  rpRefresh(true); renderToolbar();
+  if (early) rpSay("Replay data starts here (the oldest minute bars kept).");
+  return true;
+}
+function replayStartPick() {
+  var rp = S.replay;
+  if (rp && rp.events) {
+    openActionConfirm("Pick a new start point? This clears " + (S.history.length + S.positions.length) + " replay trade(s) so replay results stay consistent. Your live account is not affected.", function () {
+      rpResetBook(); S.replayPick = true; rpSetPlaying(false); rpRefresh(false); renderToolbar();
+    });
+    return;
+  }
+  S.replayPick = true;
+  if (rp) rpSetPlaying(false);
+  rpRenderBar(); renderToolbar(); scheduleDraw();
+}
+function replayCancelPick() { S.replayPick = false; rpRenderBar(); renderToolbar(); scheduleDraw(); }
+function replayToggleUi() {
+  if (S.replay) { replayRequestExit(); return; }
+  if (S.replayPick) replayCancelPick(); else replayStartPick();
+}
+function replayRequestExit() {
+  var rp = S.replay;
+  if (!rp) return;
+  if (rp.events) {
+    openActionConfirm("Return to the live feed? Replay trades are practice-only and will be discarded. Your live account and open trades are unchanged.", function () { replayExit(); });
+    return;
+  }
+  replayExit();
+}
+function replayExit() {
+  var rp = S.replay, L, n, pnl, msg, q;
+  if (!rp) return false;
+  L = rp.live;
+  n = S.history.length + S.positions.filter(function (p) { return p.status !== "pending"; }).length;
+  q = allQuotes(S.engine);
+  pnl = S.balance + floatingOf(S.positions, q) - rp.startBalance;
+  S.drawings = rpMergedDrawings();
+  S.engine = rp.liveEngine;
+  S.balance = L.balance; S.positions = L.positions; S.history = L.history; S.journal = L.journal;
+  S.nextId = L.nextId; S.nextOrderId = L.nextOrderId;
+  S.replay = null; S.replayPick = false;
+  S.rpSpeed = rp.speed;
+  S.quotes = allQuotes(S.engine);
+  S.playing = rp.wasPlaying; S.lastTick = 0; S.acc = 0;
+  S.selectedId = null; S.draft = null; S.quick = null; S.drag = null;
+  closeFibPanel(); hideTradeMenu();
+  resetView();
+  lastPosSig = ""; lastHistSig = "";
+  msg = "Back on the live feed." + (n ? " Replay practice trades (" + n + ", " + formatUsdSigned(pnl) + ") were not added to your live account." : "");
+  setNotice(msg);
+  initControls(); renderToolbar(); rpRenderBar(); updateNavButtons();
+  drawChart(); renderUI(); persist();
+  return true;
+}
+function rpIcon(name) {
+  var paths = {
+    rew: "M10 4 L3 10 L10 16 Z M17 4 L10 10 L17 16 Z",
+    back: "M13 4 L6 10 L13 16 Z M3.5 4 H5.5 V16 H3.5 Z",
+    play: "M6 4 L16 10 L6 16 Z",
+    pause: "M5 4 H9 V16 H5 Z M11 4 H15 V16 H11 Z",
+    fwd: "M7 4 L14 10 L7 16 Z M14.5 4 H16.5 V16 H14.5 Z",
+    ff: "M3 4 L10 10 L3 16 Z M10 4 L17 10 L10 16 Z"
+  };
+  return "<svg viewBox='0 0 20 20' aria-hidden='true'><path d='" + paths[name] + "'/></svg>";
+}
+function rpRenderBar() {
+  var bar = document.getElementById("replay-bar"), rp, pick, sig, html, el, hint;
+  if (!bar || !S) return;
+  rp = S.replay; pick = !!S.replayPick;
+  if (!rp && !pick) {
+    if (!bar.hidden) { bar.hidden = true; bar.innerHTML = ""; bar.removeAttribute("data-sig"); }
+    return;
+  }
+  sig = [rp ? 1 : 0, pick ? 1 : 0, rp && rp.playing ? 1 : 0, rp ? rp.speed : "", rp && rp.events ? 1 : 0].join("|");
+  if (bar.getAttribute("data-sig") !== sig || bar.hidden) {
+    hint = rp ? (pick ? (isCompact() ? "Tap an earlier candle." : "Click an earlier candle to restart from there.") : "") : (isCompact() ? "Tap a candle to start. Candles to the right are hidden." : "Click a candle to start from there. Candles to its right are hidden.");
+    html = "<span class='rp-tag'>REPLAY</span>";
+    if (rp) html += "<span class='rp-time' id='rp-time'></span>";
+    if (hint) html += "<span class='rp-hint'>" + hint + "</span>";
+    if (rp && !pick) {
+      html += "<button type='button' data-rp='rew' title='Rewind 10 bars (Shift+PageUp)' aria-label='Rewind 10 bars'>" + rpIcon("rew") + "</button>" +
+        "<button type='button' data-rp='back' title='Step back one bar (Shift+Left)' aria-label='Step back one bar'>" + rpIcon("back") + "</button>" +
+        "<button type='button' data-rp='play' class='" + (rp.playing ? "on" : "") + "' title='Play or pause (Shift+Down)' aria-label='Play or pause'>" + rpIcon(rp.playing ? "pause" : "play") + "</button>" +
+        "<button type='button' data-rp='fwd' title='Step forward one bar (Shift+Right)' aria-label='Step forward one bar'>" + rpIcon("fwd") + "</button>" +
+        "<button type='button' data-rp='ff' title='Forward 10 bars (Shift+PageDown)' aria-label='Forward 10 bars'>" + rpIcon("ff") + "</button>" +
+        "<select id='rp-speed' title='Replay speed, bars per second' aria-label='Replay speed'>" + RP_SPEED_LIST.map(function (v) { return "<option value='" + v + "'" + (v === rp.speed ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select>";
+    }
+    if (rp) html += "<button type='button' data-rp='start' title='Pick a new start candle (Shift+R)'>Start</button>";
+    if (pick) html += "<button type='button' data-rp='cancel' title='Cancel (Esc)'>Cancel</button>";
+    if (rp && !pick) html += "<button type='button' data-rp='live' title='Exit replay and return to the live feed (Shift+End)'>Live</button>";
+    html += "<span class='rp-msg' id='rp-msg' role='status'></span>";
+    bar.innerHTML = html;
+    bar.setAttribute("data-sig", sig);
+    bar.hidden = false;
+  }
+  el = document.getElementById("rp-time");
+  if (el && rp) el.textContent = formatWhenLong(rpCursorTime()) + " ET";
+  el = document.getElementById("rp-msg");
+  if (el) el.textContent = rpMsgText;
+}
+function bindReplay() {
+  var bar = document.getElementById("replay-bar");
+  if (bar) {
+    bar.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-rp]"), act;
+      if (!b || !S) return;
+      act = b.getAttribute("data-rp");
+      if (act === "rew") replayRewind();
+      else if (act === "back") replayBack(1);
+      else if (act === "play") replayTogglePlay();
+      else if (act === "fwd") replayForward(1);
+      else if (act === "ff") replayFastForward();
+      else if (act === "start") replayStartPick();
+      else if (act === "cancel") replayCancelPick();
+      else if (act === "live") replayRequestExit();
+    });
+    bar.addEventListener("change", function (e) {
+      if (e.target.id === "rp-speed" && S && S.replay) { S.replay.speed = e.target.value; S.rpSpeed = e.target.value; S.replay.acc = 0; rpRenderBar(); }
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    var tg = e.target, tag = tg && tg.tagName, k = e.key;
+    if (!S) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (tg && tg.isContentEditable)) return;
+    if (k === "Escape" && S.replayPick) { replayCancelPick(); e.preventDefault(); return; }
+    if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === "R" || k === "r") { if (S.replayPick) replayCancelPick(); else replayStartPick(); e.preventDefault(); return; }
+    if (!S.replay) return;
+    if (k === "ArrowRight") replayForward(1);
+    else if (k === "ArrowLeft") replayBack(1);
+    else if (k === "ArrowDown") replayTogglePlay();
+    else if (k === "PageUp") replayRewind();
+    else if (k === "PageDown") replayFastForward();
+    else if (k === "End") replayRequestExit();
+    else return;
+    e.preventDefault();
+  });
+}
+
 function startSession(engine, saved) {
   var padFrac0 = (saved && saved.rightPadFrac != null) ? clampRightPadFrac(saved.rightPadFrac) : DEFAULT_RIGHT_PAD_FRAC;
   S = {
@@ -4385,6 +4860,7 @@ function startSession(engine, saved) {
   applyDock();
   initControls();
   bindOnce();
+  bindReplay();
   renderToolbar();
   applyToolbarPos();
   drawChart();
