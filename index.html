@@ -537,6 +537,101 @@
     #replay-bar .rp-time { font-size: 11px; }
     #replay-bar .rp-hint { font-size: 11px; max-width: none; }
   }
+
+  /* ===== Compact toolbox + bar-replay overlay (Dec 8, 2026) =====
+     Drawing toolbox (#tv-toolbar) and its flyout menus: buttons ~28px (30px on touch).
+     Bar-replay bar (#replay-bar): compact controls, one row on narrow screens,
+     shrinks to a small pill (REPLAY ▸ ▾) via #rp-fold. Translucent until hovered. */
+  #tv-toolbar { padding: 2px; border-radius: 6px; }
+  #tv-toolbar .tv-grip { height: 12px; font-size: 9px; }
+  #tv-toolbar.horizontal .tv-grip { width: 12px; }
+  #tv-toolbar .tv-body, #tv-toolbar .tv-actions { gap: 1px; }
+  #tv-toolbar .tv-sep { margin: 2px 2px; }
+  #tv-toolbar.horizontal .tv-sep { margin: 0 2px; height: 18px; }
+  #tv-toolbar .tv-btn, #tv-toolbar .tv-icon {
+    width: 28px; height: 28px; min-width: 0; min-height: 28px !important; padding: 0 !important;
+  }
+  #tv-toolbar .tv-group.has-flyout .tv-btn,
+  #tv-toolbar.horizontal .tv-group.has-flyout .tv-btn { width: 28px; border-radius: 6px; }
+  /* Flyout caret: slim side column beside its tool button (TradingView-style), full button height for easy tapping */
+  #tv-toolbar .tv-group.has-flyout { flex-direction: row !important; }
+  #tv-toolbar .tv-group.has-flyout .tv-btn,
+  #tv-toolbar.horizontal .tv-group.has-flyout .tv-btn { width: 28px; border-radius: 6px 0 0 6px; }
+  #tv-toolbar .tv-caret {
+    position: static; width: 12px !important; height: 28px !important; min-width: 12px; min-height: 28px !important;
+    padding: 0 !important; font-size: 9px; border-radius: 0 6px 6px 0; color: #555;
+  }
+  #tv-toolbar.horizontal .tv-group.has-flyout .tv-btn { border-radius: 6px 6px 0 0; }
+  #tv-toolbar.horizontal .tv-caret { width: 28px !important; min-width: 28px; height: 12px !important; min-height: 12px !important; border-radius: 0 0 6px 6px; }
+  #tv-toolbar.horizontal .tv-group.has-flyout { flex-direction: column !important; }
+  #tv-toolbar .tv-btn svg, #tv-toolbar .tv-icon svg { width: 16px; height: 16px; }
+  #tb-collapse, #tb-orient, #tb-reset, #tb-more { width: 28px; height: 28px; }
+  #tv-toolbar.vertical .tv-flyout { left: calc(100% + 4px); }
+  .tv-flyout { padding: 3px; min-width: 0; width: max-content; border-radius: 6px; gap: 1px; }
+  .tv-flyout.open { gap: 1px; }
+  .tv-flyout button {
+    height: 28px; min-height: 28px !important; padding: 0 10px 0 6px !important; font-size: 12px; gap: 6px; white-space: nowrap;
+  }
+  .tv-flyout button span { white-space: nowrap; }
+  .tv-flyout button svg, .tv-flyout button svg path, .tv-flyout button svg line, .tv-flyout button svg rect, .tv-flyout button svg circle { stroke: currentColor; }
+  .tv-flyout button svg { width: 16px; height: 16px; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+
+  #replay-bar { padding: 2px 3px; gap: 2px; border-radius: 6px; font-size: 11px; }
+  #replay-bar button {
+    min-width: 28px; min-height: 28px; width: auto; height: 28px; padding: 0 5px !important; font-size: 11px; border-radius: 5px;
+  }
+  #replay-bar button svg { width: 13px; height: 13px; }
+  #replay-bar select { min-height: 28px; height: 28px; font-size: 11px; padding: 0 2px; border-radius: 5px; }
+  #replay-bar .rp-tag { font-size: 9px; padding: 2px 4px; }
+  #replay-bar #rp-fold { min-width: 22px; width: 22px; padding: 0 !important; border-color: transparent; background: transparent; color: #555; }
+  #replay-bar.rp-folded > :not(.rp-tag):not(#rp-fold):not([data-rp="play"]):not([data-rp="fwd"]) { display: none !important; }
+  #replay-bar .rp-time, #replay-bar .rp-tag { white-space: nowrap; }
+  #replay-bar .rp-folded-hide { display: none !important; }
+
+  /* Translucent until hovered / focused / touched */
+  #tv-toolbar, #replay-bar, .tv-flyout {
+    background: rgba(255,255,255,0.55);
+    transition: background-color 0.15s ease;
+  }
+  #tv-toolbar .tv-btn, #tv-toolbar .tv-icon, #tv-toolbar .tv-caret,
+  #replay-bar button:not(.on), #replay-bar select, .tv-flyout button { background-color: transparent; }
+  #tv-toolbar:hover, #tv-toolbar:focus-within, #tv-toolbar.ui-touch,
+  #replay-bar:hover, #replay-bar:focus-within, #replay-bar.ui-touch,
+  .tv-flyout:hover { background: rgba(255,255,255,0.97); }
+
+  /* Phones / touch: the replay bar stays at the top but sits in the space right of the toolbox,
+     sized to its content on one row. On very narrow phones it drops to a slim two-row layout. */
+  @media (max-width: 700px), (pointer: coarse) {
+    #tv-toolbar .tv-btn, #tv-toolbar .tv-icon,
+    #tb-collapse, #tb-orient, #tb-reset, #tb-more { width: 30px; height: 30px; min-height: 30px !important; }
+    #tv-toolbar .tv-group.has-flyout .tv-btn,
+    #tv-toolbar.horizontal .tv-group.has-flyout .tv-btn { width: 30px; }
+    .tv-flyout button { height: 32px; min-height: 32px !important; }
+    #tv-toolbar .tv-caret { height: 30px !important; }
+    #replay-bar {
+      top: 4px; left: 46px; right: var(--price-axis-w, 52px); margin: 0 auto; transform: none;
+      width: max-content; max-width: calc(100% - 46px - var(--price-axis-w, 52px) - 2px);
+      flex-wrap: nowrap; padding: 1px 2px; gap: 1px;
+    }
+    #replay-bar button { min-width: 34px; min-height: 34px; height: 34px; padding: 0 2px !important; }
+    #replay-bar select { min-height: 34px; height: 34px; }
+    #replay-bar #rp-fold { min-width: 22px; width: 22px; }
+    #replay-bar .rp-tag { padding: 2px 3px; }
+    #replay-bar .rp-time { font-size: 10px; }
+    #replay-bar.rp-folded { left: 46px; right: auto; margin: 0; }
+  }
+  /* Very narrow phones: let the replay controls wrap onto a slim second row instead of spilling out */
+  @media (max-width: 600px) {
+    #replay-bar:not(.rp-folded) {
+      left: 46px; right: calc(var(--price-axis-w, 52px) + 2px); width: auto; max-width: none; margin: 0;
+      flex-wrap: wrap; justify-content: center; row-gap: 2px;
+    }
+    #replay-bar:not(.rp-folded) .rp-tag { display: none; }
+  }
+
+  /* Tool flyout menus were clipped by the scrolling toolbox (overflow hidden); show them while open */
+  #tv-toolbar:has(.tv-flyout.open) { overflow: visible; }
+
 </style>
 </head>
 <body>
@@ -4886,6 +4981,59 @@ function boot() {
   }
   go(null);
 }
+
+
+/* ===== Compact bar-replay fold + translucent overlays (Dec 8, 2026) ===== */
+function rpShortTime() {
+  var el = document.getElementById("rp-time");
+  if (!el || !S || !S.replay) return;
+  var full = formatWhenLong(rpCursorTime()) + " ET";
+  el.title = full;
+  el.textContent = isCompact() ? full.replace(/, \d{4}/, "").replace(/ ET$/, "") : full;
+}
+var RP_FOLD_KEY = "fpd-replay-folded";
+function rpFolded() {
+  var v = null;
+  try { v = localStorage.getItem(RP_FOLD_KEY); } catch (e) {}
+  if (v === "1") return true;
+  if (v === "0") return false;
+  return false; /* full replay bar by default everywhere; the fold arrow shrinks it to a pill */
+}
+function rpApplyFold() {
+  var bar = document.getElementById("replay-bar"), folded = rpFolded(), btn;
+  if (!bar) return;
+  bar.classList.toggle("rp-folded", folded);
+  btn = document.getElementById("rp-fold");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button"; btn.id = "rp-fold";
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      try { localStorage.setItem(RP_FOLD_KEY, rpFolded() ? "0" : "1"); } catch (err) {}
+      rpApplyFold();
+    });
+    bar.appendChild(btn);
+  }
+  if (btn.parentNode !== bar || btn !== bar.lastChild) bar.appendChild(btn);
+  btn.textContent = folded ? "\u25BE" : "\u25B4";
+  btn.title = folded ? "Show replay controls" : "Shrink replay bar to a small pill";
+  btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-expanded", folded ? "false" : "true");
+}
+(function () {
+  var base = rpRenderBar;
+  rpRenderBar = function () { base(); rpShortTime(); rpApplyFold(); };
+  ["tv-toolbar", "replay-bar"].forEach(function (id) {
+    var el = document.getElementById(id), timer = 0;
+    if (!el) return;
+    el.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse") return;
+      el.classList.add("ui-touch");
+      clearTimeout(timer);
+      timer = setTimeout(function () { el.classList.remove("ui-touch"); }, 2500);
+    }, { passive: true });
+  });
+})();
 
 boot();
 })();
