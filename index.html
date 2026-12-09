@@ -632,6 +632,15 @@
   /* Tool flyout menus were clipped by the scrolling toolbox (overflow hidden); show them while open */
   #tv-toolbar:has(.tv-flyout.open) { overflow: visible; }
 
+
+  /* TradingView fib import: small message bar at the bottom of the chart */
+  #tv-toast {
+    position: absolute; left: 50%; bottom: calc(var(--time-axis-h, 26px) + 40px); transform: translateX(-50%);
+    z-index: 16; max-width: min(560px, calc(100% - 120px)); padding: 6px 10px; border-radius: 6px;
+    background: rgba(17,17,17,0.9); color: #fff; font-size: 12px; line-height: 1.35; text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25); pointer-events: none;
+  }
+  #tv-toast[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -3078,7 +3087,7 @@ function initControls() {
       gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
     });
     gapHtml += "</div>";
-    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button><button type='button' id='btn-replay-more'>Bar replay</button>" +
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button><button type='button' id='btn-replay-more'>Bar replay</button><button type='button' id='btn-tv-fib' title='Draw the Fib from your TradingView EUR/USD 15m chart at its exact prices'>Plot TradingView Fib</button><button type='button' id='btn-tv-fib-shift' title='Same Fib size and levels, moved to this chart&#39;s current price'>Plot TradingView Fib at this chart&#39;s price</button>" +
       "<label class='toggle'><input type='checkbox' id='tog-day-lines'" + (S.showDayLines !== false ? " checked" : "") + "> Day lines</label>" + gapHtml;
   }
   if (left) {
@@ -5032,6 +5041,87 @@ function rpApplyFold() {
       clearTimeout(timer);
       timer = setTimeout(function () { el.classList.remove("ui-touch"); }, 2500);
     }, { passive: true });
+  });
+})();
+
+
+/* ===== TradingView Fib import (Dec 8, 2026) =====
+   Read from the user's TradingView EUR/USD 15m chart (screenshot taken 6:38 PM ET Dec 8, 2026).
+   Drawn low -> high: level 1 = 1.08380 (start / low), level 0 = 1.08817 (end / high).
+   Visible levels: 0, 0.5, 0.618, 0.886, 1. The extra standard ratios are kept but switched off. */
+var TV_FIB = {
+  pair: "EURUSD", tf: "15m", lowP: 1.08380, highP: 1.08817, refP: 1.08641,
+  aBeforeMs: 21 * 3600000 + 20 * 60000, bAfterMs: 57 * 60000,
+  marker: "TradingView Fib (Dec 8, 2026)",
+  levels: [
+    { value: 0, on: true, color: "#000000" },
+    { value: 0.236, on: false, color: "#F23645" },
+    { value: 0.382, on: false, color: "#FF9800" },
+    { value: 0.5, on: true, color: "#2962FF" },
+    { value: 0.618, on: true, color: "#FF9800" },
+    { value: 0.786, on: false, color: "#00BCD4" },
+    { value: 0.886, on: true, color: "#FF9800" },
+    { value: 1, on: true, color: "#000000" },
+    { value: 1.618, on: false, color: "#F23645" }
+  ]
+};
+var tvToastTimer = 0;
+function tvToast(msg) {
+  var box = document.getElementById("chart-box"), el = document.getElementById("tv-toast");
+  if (!box) return;
+  if (!el) { el = document.createElement("div"); el.id = "tv-toast"; el.setAttribute("role", "status"); box.appendChild(el); }
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(tvToastTimer);
+  tvToastTimer = setTimeout(function () { el.hidden = true; }, 12000);
+}
+function tvFibPrefs() {
+  var p = defaultFibPrefs();
+  p.levels = TV_FIB.levels.map(function (l) { return { value: l.value, on: l.on, color: l.color }; });
+  p.background = false; p.trendline = false; p.extendLeft = false; p.extendRight = false;
+  p.showPrices = true; p.levelFormat = "values"; p.labels = "right"; p.lineWidth = 1; p.lineStyle = "solid";
+  return cloneFibPrefs(p);
+}
+/* shifted = true keeps the TradingView swing size and levels but moves it to this chart's current price. */
+function plotTradingViewFib(shifted) {
+  var T = TV_FIB, spec = SPECS[T.pair], step = TF_MS[T.tf], series, lastT, cur, aT, bT, aP = T.lowP, bP = T.highP;
+  var old, i, d, lo, hi, rng, pad, far, msg;
+  if (!S) return;
+  if (S.replay || S.replayPick) { tvToast("Leave bar replay first (press Live), then plot the TradingView fib."); return; }
+  S.pair = T.pair; S.tf = T.tf; S.hideDrawings = false; S.selectedId = null;
+  resetView(); initControls(); drawChart();
+  series = S.series;
+  if (!series || !series.length) return;
+  lastT = series[series.length - 1].t; cur = series[series.length - 1].c;
+  aT = Math.round((lastT - T.aBeforeMs) / step) * step;
+  bT = Math.round((lastT + T.bAfterMs) / step) * step;
+  far = Math.abs(cur - T.refP) / spec.pip;
+  if (shifted) { aP += cur - T.refP; bP += cur - T.refP; }
+  old = S.drawings.filter(function (x) { return x.pair === T.pair && x.kind === "fib" && x.text === T.marker; });
+  for (i = 0; i < old.length; i++) removeDrawing(old[i].id);
+  d = { id: "d" + (S.drawId++), pair: T.pair, kind: "fib", a: { t: aT, p: aP }, b: { t: bT, p: bP }, dir: 1, style: defaultDrawStyle(), locked: false, text: T.marker, fib: tvFibPrefs() };
+  S.drawings.push(d);
+  drawChart();
+  lo = Math.min(aP, bP); hi = Math.max(aP, bP);
+  rng = S.priceScale.auto ? S.autoRange : S.priceScale;
+  if (rng && (lo < rng.minP || hi > rng.maxP)) {
+    pad = (hi - lo) * 0.12;
+    S.priceScale = { auto: false, minP: Math.min(rng.minP, lo - pad), maxP: Math.max(rng.maxP, hi + pad) };
+  }
+  renderToolbar(); updateNavButtons(); scheduleDraw(); persist();
+  msg = "TradingView fib plotted on EUR/USD 15m: 0 = " + formatPrice(spec, bP) + ", 1 = " + formatPrice(spec, aP) + " (levels 0, 0.5, 0.618, 0.886, 1).";
+  if (shifted) msg += " Shifted " + (cur - T.refP >= 0 ? "+" : "") + ((cur - T.refP) / spec.pip).toFixed(0) + " pips to this chart's price.";
+  else if (far > 40) msg += " TradingView's price is " + far.toFixed(0) + " pips from this practice chart (" + formatPrice(spec, cur) + "), so the price scale was widened; press A to refit, or use 'Plot TradingView Fib at this chart's price'.";
+  tvToast(msg);
+}
+(function () {
+  var top = document.getElementById("top-bar");
+  if (!top) return;
+  top.addEventListener("click", function (e) {
+    var id = e.target && e.target.id, ov;
+    if (id !== "btn-tv-fib" && id !== "btn-tv-fib-shift") return;
+    ov = document.getElementById("top-overflow");
+    if (ov) { ov.classList.remove("open"); ov.setAttribute("hidden", ""); }
+    plotTradingViewFib(id === "btn-tv-fib-shift");
   });
 })();
 
