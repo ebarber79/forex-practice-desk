@@ -632,6 +632,58 @@
   /* Tool flyout menus were clipped by the scrolling toolbox (overflow hidden); show them while open */
   #tv-toolbar:has(.tv-flyout.open) { overflow: visible; }
 
+
+  /* TradingView fib import: small message bar at the bottom of the chart */
+  #tv-toast {
+    position: absolute; left: 50%; bottom: calc(var(--time-axis-h, 26px) + 40px); transform: translateX(-50%);
+    z-index: 16; max-width: min(560px, calc(100% - 120px)); padding: 6px 10px; border-radius: 6px;
+    background: rgba(17,17,17,0.9); color: #fff; font-size: 12px; line-height: 1.35; text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25); pointer-events: none;
+  }
+  #tv-toast[hidden] { display: none; }
+
+  /* ===== Movable replay panel, see-through panels, weekday under dates (Dec 8, 2026, evening) ===== */
+  /* Grip on the replay bar: drag it to move the panel; double-click / double-tap puts it back */
+  #replay-bar .rp-grip {
+    flex: 0 0 auto; align-self: stretch; display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; min-width: 18px; min-height: 28px; padding: 0; border: 0; border-radius: 4px;
+    background: transparent; color: #444; font-size: 14px; line-height: 1; letter-spacing: -1px;
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #replay-bar .rp-grip:active, #replay-bar.rp-dragging .rp-grip { cursor: grabbing; }
+  #replay-bar .rp-grip:focus-visible { outline: 2px solid #2962FF; outline-offset: -2px; }
+  #replay-bar.rp-dragging { box-shadow: 0 6px 20px rgba(0,0,0,0.22); }
+  /* A moved replay bar sits exactly where it was dropped (overrides the default top-center / phone rules) */
+  #replay-bar.rp-moved { right: auto !important; bottom: auto !important; margin: 0 !important; transform: none !important; }
+  /* Phones: a moved replay bar keeps the same footprint as its default spot (from the toolbox to the price axis) */
+  @media (max-width: 600px) {
+    #replay-bar.rp-moved:not(.rp-folded) {
+      width: calc(100% - 46px - var(--price-axis-w, 52px) - 4px) !important;
+      max-width: none !important;
+    }
+  }
+  #replay-bar.rp-folded > #rp-grip#rp-grip { display: inline-flex !important; }
+
+  /* See-through panels while idle; solid again on hover / keyboard focus / touch */
+  #tv-toolbar, #replay-bar, .tv-flyout {
+    background: rgba(255,255,255,0.26);
+    border-color: rgba(120,120,120,0.30);
+    box-shadow: none;
+  }
+  #tv-toolbar:hover, #tv-toolbar:focus-within, #tv-toolbar.ui-touch,
+  #replay-bar:hover, #replay-bar:focus-within, #replay-bar.ui-touch, #replay-bar.rp-dragging,
+  .tv-flyout:hover, .tv-flyout:focus-within {
+    background: rgba(255,255,255,0.97);
+    border-color: #d0d0d0;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.14);
+  }
+  /* Zoom cluster (+ − A » Fib Reset) sits over the lower candles: see-through until hovered or touched */
+  #chart-sec .zoom-btns button:not(.active) { background-color: rgba(255,255,255,0.38); border-color: rgba(120,120,120,0.35); }
+  #chart-sec .zoom-btns:hover button:not(.active), #chart-sec .zoom-btns:focus-within button:not(.active),
+  #chart-sec .zoom-btns.ui-touch button:not(.active) { background-color: #ffffff; border-color: var(--line); }
+  @media (max-width: 700px), (pointer: coarse) {
+    #replay-bar .rp-grip { width: 16px; min-width: 16px; min-height: 34px; font-size: 15px; }
+  }
 </style>
 </head>
 <body>
@@ -1615,6 +1667,9 @@ function axisKind(tf) {
   return "intraday";
 }
 function axisFontSize() { return 12; }
+/* Two-row time axis: row 1 = date / time, row 2 = weekday under dates. Axis height stays 26px (desktop) / 28px (phones). */
+var AXIS_ROW1_TOP = 1, AXIS_ROW2_TOP = 14, AXIS_DOW_PX = 10;
+function axisDowFont() { return "500 " + AXIS_DOW_PX + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif"; }
 function timeAxisHeight() { return isCompact() ? 28 : 26; }
 function axisFont(major) {
   return (major ? "700 " : "500 ") + axisFontSize() + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
@@ -1639,8 +1694,13 @@ function axisLabelText(tf, t, prevT, isFirst) {
     if (!prev || p.year !== prev.year) { text = String(p.year); major = true; }
     else text = p.monthShort;
   }
-  return { text: text, major: !!major };
+  /* Weekday line under date labels: "Nov 30", or a bare day number on 4H/1D ("15"). Month / year / time labels get none. */
+  var dow = null;
+  if (/^[A-Z][a-z]{2} \d{1,2}$/.test(text) || (kind === "day" && /^\d{1,2}$/.test(text))) dow = DOW_SHORT[p.dow];
+  return { text: text, major: !!major, dow: dow };
 }
+var DOW_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function weekdayShort(t) { return DOW_SHORT[etParts(t).dow]; }
 function formatAxisFull(tf, t) {
   var p = etParts(t), date = p.monthShort + " " + p.day + ", " + p.year;
   if (tf === "1s") return date + " " + pad2(p.hour) + ":" + pad2(p.minute) + ":" + pad2(p.second);
@@ -1711,7 +1771,7 @@ function placeTimeLabels(ctx, layout, tf) {
       x = xOfTime(layout, t);
       if (!isFinite(x)) x = plotLeft + ((t - startT) / (span || 1)) * layout.plotW;
       left = x - tw / 2; right = x + tw / 2;
-      item = { text: info.text, major: info.major, t: t, tw: tw, left: left, right: right, x: x, top: axisTop + 4, bottom: axisTop + 4 + fontPx + 2, h: fontPx + 2, _rawLeft: left, _rawRight: right };
+      item = { text: info.text, major: info.major, dow: info.dow || null, t: t, tw: tw, left: left, right: right, x: x, top: axisTop + AXIS_ROW1_TOP, bottom: axisTop + (info.dow ? AXIS_ROW2_TOP + AXIS_DOW_PX + 1 : AXIS_ROW1_TOP + fontPx + 2), h: fontPx + 2, _rawLeft: left, _rawRight: right };
       (info.major ? majors : minors).push(item);
       prevT = t;
     }
@@ -1728,7 +1788,7 @@ function placeTimeLabels(ctx, layout, tf) {
   }
   function place(lab) {
     var left = lab._rawLeft, right = lab._rawRight, cand;
-    cand = { text: lab.text, major: lab.major, t: lab.t, tw: lab.tw, left: left, right: right, x: (left + right) / 2, top: lab.top, bottom: lab.bottom, h: lab.h };
+    cand = { text: lab.text, major: lab.major, dow: lab.dow || null, t: lab.t, tw: lab.tw, left: left, right: right, x: (left + right) / 2, top: lab.top, bottom: lab.bottom, h: lab.h };
     if (cand.left >= plotLeft - 0.5 && cand.right <= plotRight + 0.5 && !overlaps(cand, labels)) { labels.push(cand); return; }
     if (left < plotLeft) { cand.left = plotLeft; cand.right = plotLeft + lab.tw; cand.x = (cand.left + cand.right) / 2; }
     else if (right > plotRight) { cand.right = plotRight; cand.left = plotRight - lab.tw; cand.x = (cand.left + cand.right) / 2; }
@@ -1764,17 +1824,24 @@ function drawTimeAxis(ctx, layout, tf) {
     ctx.font = axisFont(lab.major);
     ctx.fillStyle = lab.t > layout.lastT ? "#333333" : CHART.axis;
     ctx.fillText(lab.text, crispPx(lab.left), crispPx(lab.top));
+    if (lab.dow) {
+      ctx.font = lab.major ? "700 " + AXIS_DOW_PX + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif" : axisDowFont();
+      var dw = ctx.measureText(lab.dow).width;
+      ctx.fillText(lab.dow, crispPx(lab.left + (lab.right - lab.left - dw) / 2), crispPx(layout.timeAxisTop + AXIS_ROW2_TOP));
+    }
   }
   ctx.restore();
   return labels;
 }
 function drawTimePill(ctx, layout, tf, t, x) {
   var text = formatAxisFull(tf, t), tw, padX = 7, padY = 3, fontPx = layout.axisFontPx || axisFontSize();
-  var w, h, left, top, r = 8;
+  var w, h, left, top, r = 8, dow = weekdayShort(t), dw, pillFont = "600 " + fontPx + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
   ctx.save();
-  ctx.font = "600 " + fontPx + "px ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+  ctx.font = pillFont;
   tw = ctx.measureText(text).width;
-  w = tw + padX * 2; h = fontPx + padY * 2;
+  ctx.font = axisDowFont();
+  dw = ctx.measureText(dow).width;
+  w = Math.max(tw, dw) + padX * 2; h = Math.min(layout.timeAxisH - 2, fontPx + AXIS_DOW_PX + 3);
   left = x - w / 2;
   if (left < layout.padL) left = layout.padL;
   if (left + w > layout.padL + layout.plotW) left = layout.padL + layout.plotW - w;
@@ -1785,11 +1852,14 @@ function drawTimePill(ctx, layout, tf, t, x) {
   else ctx.rect(crispPx(left), crispPx(top), w, h);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "left";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, crispPx(left + padX), crispPx(top + h / 2));
+  ctx.font = pillFont;
+  ctx.fillText(text, crispPx(left + w / 2), crispPx(top + 1 + fontPx / 2));
+  ctx.font = axisDowFont();
+  ctx.fillText(dow, crispPx(left + w / 2), crispPx(top + h - 1 - AXIS_DOW_PX / 2));
   ctx.restore();
-  layout.timePill = { text: text, left: left, right: left + w, top: top, bottom: top + h, t: t };
+  layout.timePill = { text: text, dow: dow, left: left, right: left + w, top: top, bottom: top + h, t: t };
 }
 
 function formatDuration(ms) {
@@ -3078,7 +3148,7 @@ function initControls() {
       gapHtml += "<button type='button' data-gap='" + v + "'" + (Math.abs(currentPadFrac() - v) < 0.001 ? " class='active'" : "") + ">" + pct + "%</button>";
     });
     gapHtml += "</div>";
-    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button><button type='button' id='btn-replay-more'>Bar replay</button>" +
+    moreAct.innerHTML = "<button type='button' id='btn-seed'>New random seed</button><button type='button' id='btn-export-journal-more'>Export journal (CSV)</button><button type='button' id='btn-replay-more'>Bar replay</button><button type='button' id='btn-tv-fib' title='Draw the Fib from your TradingView EUR/USD 15m chart at its exact prices'>Plot TradingView Fib</button><button type='button' id='btn-tv-fib-shift' title='Same Fib size and levels, moved to this chart&#39;s current price'>Plot TradingView Fib at this chart&#39;s price</button>" +
       "<label class='toggle'><input type='checkbox' id='tog-day-lines'" + (S.showDayLines !== false ? " checked" : "") + "> Day lines</label>" + gapHtml;
   }
   if (left) {
@@ -5033,6 +5103,229 @@ function rpApplyFold() {
       timer = setTimeout(function () { el.classList.remove("ui-touch"); }, 2500);
     }, { passive: true });
   });
+})();
+
+
+/* ===== TradingView Fib import (Dec 8, 2026) =====
+   Read from the user's TradingView EUR/USD 15m chart (screenshot taken 6:38 PM ET Dec 8, 2026).
+   Drawn low -> high: level 1 = 1.08380 (start / low), level 0 = 1.08817 (end / high).
+   Visible levels: 0, 0.5, 0.618, 0.886, 1. The extra standard ratios are kept but switched off. */
+var TV_FIB = {
+  pair: "EURUSD", tf: "15m", lowP: 1.08380, highP: 1.08817, refP: 1.08641,
+  aBeforeMs: 21 * 3600000 + 20 * 60000, bAfterMs: 57 * 60000,
+  marker: "TradingView Fib (Dec 8, 2026)",
+  levels: [
+    { value: 0, on: true, color: "#000000" },
+    { value: 0.236, on: false, color: "#F23645" },
+    { value: 0.382, on: false, color: "#FF9800" },
+    { value: 0.5, on: true, color: "#2962FF" },
+    { value: 0.618, on: true, color: "#FF9800" },
+    { value: 0.786, on: false, color: "#00BCD4" },
+    { value: 0.886, on: true, color: "#FF9800" },
+    { value: 1, on: true, color: "#000000" },
+    { value: 1.618, on: false, color: "#F23645" }
+  ]
+};
+var tvToastTimer = 0;
+function tvToast(msg) {
+  var box = document.getElementById("chart-box"), el = document.getElementById("tv-toast");
+  if (!box) return;
+  if (!el) { el = document.createElement("div"); el.id = "tv-toast"; el.setAttribute("role", "status"); box.appendChild(el); }
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(tvToastTimer);
+  tvToastTimer = setTimeout(function () { el.hidden = true; }, 12000);
+}
+function tvFibPrefs() {
+  var p = defaultFibPrefs();
+  p.levels = TV_FIB.levels.map(function (l) { return { value: l.value, on: l.on, color: l.color }; });
+  p.background = false; p.trendline = false; p.extendLeft = false; p.extendRight = false;
+  p.showPrices = true; p.levelFormat = "values"; p.labels = "right"; p.lineWidth = 1; p.lineStyle = "solid";
+  return cloneFibPrefs(p);
+}
+/* shifted = true keeps the TradingView swing size and levels but moves it to this chart's current price. */
+function plotTradingViewFib(shifted) {
+  var T = TV_FIB, spec = SPECS[T.pair], step = TF_MS[T.tf], series, lastT, cur, aT, bT, aP = T.lowP, bP = T.highP;
+  var old, i, d, lo, hi, rng, pad, far, msg;
+  if (!S) return;
+  if (S.replay || S.replayPick) { tvToast("Leave bar replay first (press Live), then plot the TradingView fib."); return; }
+  S.pair = T.pair; S.tf = T.tf; S.hideDrawings = false; S.selectedId = null;
+  resetView(); initControls(); drawChart();
+  series = S.series;
+  if (!series || !series.length) return;
+  lastT = series[series.length - 1].t; cur = series[series.length - 1].c;
+  aT = Math.round((lastT - T.aBeforeMs) / step) * step;
+  bT = Math.round((lastT + T.bAfterMs) / step) * step;
+  far = Math.abs(cur - T.refP) / spec.pip;
+  if (shifted) { aP += cur - T.refP; bP += cur - T.refP; }
+  old = S.drawings.filter(function (x) { return x.pair === T.pair && x.kind === "fib" && x.text === T.marker; });
+  for (i = 0; i < old.length; i++) removeDrawing(old[i].id);
+  d = { id: "d" + (S.drawId++), pair: T.pair, kind: "fib", a: { t: aT, p: aP }, b: { t: bT, p: bP }, dir: 1, style: defaultDrawStyle(), locked: false, text: T.marker, fib: tvFibPrefs() };
+  S.drawings.push(d);
+  drawChart();
+  lo = Math.min(aP, bP); hi = Math.max(aP, bP);
+  rng = S.priceScale.auto ? S.autoRange : S.priceScale;
+  if (rng && (lo < rng.minP || hi > rng.maxP)) {
+    pad = (hi - lo) * 0.12;
+    S.priceScale = { auto: false, minP: Math.min(rng.minP, lo - pad), maxP: Math.max(rng.maxP, hi + pad) };
+  }
+  renderToolbar(); updateNavButtons(); scheduleDraw(); persist();
+  msg = "TradingView fib plotted on EUR/USD 15m: 0 = " + formatPrice(spec, bP) + ", 1 = " + formatPrice(spec, aP) + " (levels 0, 0.5, 0.618, 0.886, 1).";
+  if (shifted) msg += " Shifted " + (cur - T.refP >= 0 ? "+" : "") + ((cur - T.refP) / spec.pip).toFixed(0) + " pips to this chart's price.";
+  else if (far > 40) msg += " TradingView's price is " + far.toFixed(0) + " pips from this practice chart (" + formatPrice(spec, cur) + "), so the price scale was widened; press A to refit, or use 'Plot TradingView Fib at this chart's price'.";
+  tvToast(msg);
+}
+(function () {
+  var top = document.getElementById("top-bar");
+  if (!top) return;
+  top.addEventListener("click", function (e) {
+    var id = e.target && e.target.id, ov;
+    if (id !== "btn-tv-fib" && id !== "btn-tv-fib-shift") return;
+    ov = document.getElementById("top-overflow");
+    if (ov) { ov.classList.remove("open"); ov.setAttribute("hidden", ""); }
+    plotTradingViewFib(id === "btn-tv-fib-shift");
+  });
+})();
+
+
+/* ===== Movable replay panel (Dec 8, 2026, evening) =====
+   Drag the ⠿ grip at the left of the replay bar to move it anywhere inside the chart area.
+   Double-click / double-tap the grip (or focus it and press Enter) puts it back in its default spot.
+   The position is remembered in localStorage (key fpd-replay-pos) as fractions of the free space, so it
+   stays in the same relative place after resizes and rotation. */
+var RP_POS_KEY = "fpd-replay-pos";
+var rpPosCache; /* undefined = not read yet, null = default position */
+function rpPosLoad() {
+  if (rpPosCache !== undefined) return rpPosCache;
+  rpPosCache = null;
+  try {
+    var v = JSON.parse(localStorage.getItem(RP_POS_KEY) || "null");
+    if (v && isFinite(v.fx) && isFinite(v.fy)) rpPosCache = { fx: Math.max(0, Math.min(1, v.fx)), fy: Math.max(0, Math.min(1, v.fy)) };
+  } catch (e) {}
+  return rpPosCache;
+}
+function rpPosSave(pos) {
+  rpPosCache = pos;
+  try { if (pos) localStorage.setItem(RP_POS_KEY, JSON.stringify({ fx: pos.fx, fy: pos.fy })); else localStorage.removeItem(RP_POS_KEY); } catch (e) {}
+}
+/* Area the replay bar may occupy: inside the chart box, left of the price axis, above the time axis. */
+function rpMoveBounds() {
+  var box = document.getElementById("chart-box"), bar = document.getElementById("replay-bar"), L = S && S.layout;
+  var padR = L && L.padR ? L.padR : (isCompact() ? 52 : 56), axisH = L && L.timeAxisH ? L.timeAxisH : 26, m = 2;
+  var W = box.clientWidth, H = box.clientHeight, bw = bar.offsetWidth, bh = bar.offsetHeight;
+  return { minX: m, minY: m, maxX: Math.max(m, W - padR - bw - m), maxY: Math.max(m, H - axisH - bh - m) };
+}
+function rpApplyPos() {
+  var bar = document.getElementById("replay-bar"), pos, b;
+  if (!bar) return;
+  if (bar.classList.contains("rp-dragging")) return;
+  pos = rpPosLoad();
+  if (!pos || bar.hidden) {
+    if (bar.classList.contains("rp-moved")) {
+      bar.classList.remove("rp-moved");
+      bar.style.left = ""; bar.style.top = ""; bar.style.right = ""; bar.style.bottom = "";
+    }
+    return;
+  }
+  bar.classList.add("rp-moved");
+  b = rpMoveBounds();
+  bar.style.left = Math.round(b.minX + pos.fx * (b.maxX - b.minX)) + "px";
+  bar.style.top = Math.round(b.minY + pos.fy * (b.maxY - b.minY)) + "px";
+  bar.style.right = "auto"; bar.style.bottom = "auto";
+}
+function rpResetPos() {
+  rpPosSave(null);
+  rpApplyPos();
+}
+function rpEnsureGrip() {
+  var bar = document.getElementById("replay-bar"), g;
+  if (!bar || bar.hidden) return;
+  g = document.getElementById("rp-grip");
+  if (!g) {
+    g = document.createElement("button");
+    g.type = "button"; g.id = "rp-grip"; g.className = "rp-grip";
+    g.textContent = "\u283F";
+    g.title = "Drag to move the replay panel. Double-click or double-tap to put it back.";
+    g.setAttribute("aria-label", "Move replay panel. Drag to move; double-click or press Enter to put it back.");
+  }
+  if (bar.firstChild !== g) bar.insertBefore(g, bar.firstChild);
+}
+(function () {
+  var bar = document.getElementById("replay-bar"), box = document.getElementById("chart-box");
+  if (!bar || !box) return;
+  var base = rpRenderBar;
+  rpRenderBar = function () { base(); rpEnsureGrip(); rpApplyPos(); };
+
+  var drag = null, lastTap = 0, lastTapId = null;
+  bar.addEventListener("pointerdown", function (e) {
+    var g = e.target && e.target.closest && e.target.closest("#rp-grip");
+    if (!g || (e.button != null && e.button !== 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    var br = bar.getBoundingClientRect(), xr = box.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: br.left - xr.left, y0: br.top - xr.top, moved: false };
+    try { g.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  bar.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, b;
+    if (!drag.moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      bar.classList.add("rp-dragging");
+      /* switch from the default CSS spot to explicit coordinates without jumping */
+      bar.classList.add("rp-moved");
+      bar.style.left = Math.round(drag.x0) + "px"; bar.style.top = Math.round(drag.y0) + "px";
+      bar.style.right = "auto"; bar.style.bottom = "auto";
+    }
+    e.preventDefault();
+    b = rpMoveBounds();
+    var x = Math.max(b.minX, Math.min(b.maxX, drag.x0 + dx)), y = Math.max(b.minY, Math.min(b.maxY, drag.y0 + dy));
+    bar.style.left = Math.round(x) + "px"; bar.style.top = Math.round(y) + "px";
+    drag.x = x; drag.y = y; drag.b = b;
+  });
+  function end(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag, now = Date.now();
+    drag = null;
+    bar.classList.remove("rp-dragging");
+    if (d.moved) {
+      var b = d.b || rpMoveBounds();
+      rpPosSave({
+        fx: b.maxX > b.minX ? (d.x - b.minX) / (b.maxX - b.minX) : 0,
+        fy: b.maxY > b.minY ? (d.y - b.minY) / (b.maxY - b.minY) : 0
+      });
+      lastTap = 0;
+      return;
+    }
+    if (e && e.type === "pointercancel") return;
+    /* a tap without moving: two quick taps = reset */
+    if (now - lastTap < 400) { lastTap = 0; rpResetPos(); return; }
+    lastTap = now;
+  }
+  bar.addEventListener("pointerup", end);
+  bar.addEventListener("pointercancel", end);
+  bar.addEventListener("dblclick", function (e) {
+    if (!(e.target && e.target.closest && e.target.closest("#rp-grip"))) return;
+    e.preventDefault(); e.stopPropagation();
+    rpResetPos();
+  });
+  bar.addEventListener("keydown", function (e) {
+    if (!(e.target && e.target.id === "rp-grip")) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); rpResetPos(); }
+  });
+  window.addEventListener("resize", function () { rpApplyPos(); });
+  if (window.ResizeObserver) { try { new ResizeObserver(function () { rpApplyPos(); }).observe(box); } catch (err) {} }
+})();
+
+/* Touch: the zoom cluster turns solid while touched, like the toolbox and replay bar */
+(function () {
+  var el = document.querySelector("#chart-sec .zoom-btns"), timer = 0;
+  if (!el) return;
+  el.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    el.classList.add("ui-touch");
+    clearTimeout(timer);
+    timer = setTimeout(function () { el.classList.remove("ui-touch"); }, 2500);
+  }, { passive: true });
 })();
 
 boot();
