@@ -779,7 +779,7 @@
       <section class="fold" id="account-sec">
         <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
         <div class="fold-body">
-        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
+        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
         <div class="metrics" id="metrics"></div>
         <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
         <p id="notice"></p>
@@ -806,10 +806,10 @@
         <div style="overflow:auto"><table id="history-table"></table></div>
       </section>
       <section class="help fold" id="help-sec">
-        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&L is calculated</button></h2>
+        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
         <div class="fold-body">
-        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&L uses the exit price, including spread.</p>
-        <div class="eq">P&L in dollars = pips × pip value × lots</div>
+        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
+        <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
         <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
         <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
         <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
@@ -3012,7 +3012,7 @@ function renderUI() {
     posSec.className = "show";
     if (posSig !== lastPosSig) {
       lastPosSig = posSig;
-      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
+      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
         var ps = SPECS[p.pair], pending = p.status === "pending", pnl = pending ? { pips: 0, usd: 0 } : positionPnl(p, S.quotes[p.pair]), tone = pending ? "" : (pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "");
         var side = pending ? ((p.side === "buy" ? "Buy " : "Sell ") + (p.type === "stop" ? "stop" : (p.type === "market" ? "market" : "limit"))) : (p.side === "buy" ? "Buy" : "Sell");
         var action = pending ? ("<button type='button' data-cancel='" + p.id + "'>Cancel</button>") : ("<button type='button' data-close='" + p.id + "'>Close</button>");
@@ -3036,7 +3036,7 @@ function renderUI() {
     histSec.className = "show";
     if (histSig !== lastHistSig) {
       lastHistSig = histSig;
-      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
+      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
         var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
         var held = (t.openedAt != null && t.closedAt != null) ? (" · held " + formatDuration(t.closedAt - t.openedAt)) : "";
         var seedBit = (S.engine && S.engine.seed != null) ? (" · seed " + S.engine.seed) : "";
