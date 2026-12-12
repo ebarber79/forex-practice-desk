@@ -779,7 +779,7 @@
       <section class="fold" id="account-sec">
         <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
         <div class="fold-body">
-        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
+        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
         <div class="metrics" id="metrics"></div>
         <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
         <p id="notice"></p>
@@ -806,10 +806,10 @@
         <div style="overflow:auto"><table id="history-table"></table></div>
       </section>
       <section class="help fold" id="help-sec">
-        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
+        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&L is calculated</button></h2>
         <div class="fold-body">
-        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
-        <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
+        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&L uses the exit price, including spread.</p>
+        <div class="eq">P&L in dollars = pips × pip value × lots</div>
         <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
         <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
         <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
@@ -2479,7 +2479,7 @@ function persistState(engineSnap) {
     toolbar: cloneToolbar(S.toolbar),
     lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
     hideDrawings: !!S.hideDrawings,
-    stayInTool: S.stayInTool !== false,
+    stayInTool: S.stayInTool === true, stayPrefV: 2,
     riskPct: S.riskPct == null ? "1" : String(S.riskPct),
     orderType: S.orderType || "market",
     limitPrice: S.limitPrice || "",
@@ -3012,7 +3012,7 @@ function renderUI() {
     posSec.className = "show";
     if (posSig !== lastPosSig) {
       lastPosSig = posSig;
-      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
+      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
         var ps = SPECS[p.pair], pending = p.status === "pending", pnl = pending ? { pips: 0, usd: 0 } : positionPnl(p, S.quotes[p.pair]), tone = pending ? "" : (pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "");
         var side = pending ? ((p.side === "buy" ? "Buy " : "Sell ") + (p.type === "stop" ? "stop" : (p.type === "market" ? "market" : "limit"))) : (p.side === "buy" ? "Buy" : "Sell");
         var action = pending ? ("<button type='button' data-cancel='" + p.id + "'>Cancel</button>") : ("<button type='button' data-close='" + p.id + "'>Close</button>");
@@ -3036,7 +3036,7 @@ function renderUI() {
     histSec.className = "show";
     if (histSig !== lastHistSig) {
       lastHistSig = histSig;
-      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
+      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
         var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
         var held = (t.openedAt != null && t.closedAt != null) ? (" · held " + formatDuration(t.closedAt - t.openedAt)) : "";
         var seedBit = (S.engine && S.engine.seed != null) ? (" · seed " + S.engine.seed) : "";
@@ -3547,14 +3547,14 @@ function bindOnce() {
 
   note.addEventListener("keydown", function (e) {
     if (e.key === "Enter") commitNote();
-    if (e.key === "Escape") { note.style.display = "none"; S.textEdit = null; }
+    if (e.key === "Escape") { note.style.display = "none"; S.textEdit = null; S.tool = "cursor"; renderToolbar(); }
   });
   note.addEventListener("blur", function () { if (S.textEdit) commitNote(); });
 
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.clickPlace = false; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.clickPlace = false; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); renderToolbar(); drawChart(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { removeDrawing(S.selectedId); closeFibPanel(); drawChart(); persist(); }
   });
   window.addEventListener("resize", function () { applyCompactChrome(); clampToolbar(); scheduleDraw(); });
@@ -4343,7 +4343,7 @@ function renderToolbar() {
   if (actions) {
     actions.innerHTML =
       "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
-      "<button type='button' class='tv-icon" + (S.stayInTool !== false ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.stayInTool === true ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
       "<button type='button' class='tv-icon" + (S.hideDrawings ? " active" : "") + "' id='btn-hide-all' title='Hide all drawings'>" + iconSvg("hide") + "</button>" +
@@ -5021,7 +5021,7 @@ function startSession(engine, saved) {
     toolbar: cloneToolbar(saved && saved.toolbar),
     lastTools: Object.assign(defaultLastTools(), (saved && saved.lastTools) || {}),
     hideDrawings: !!(saved && saved.hideDrawings),
-    stayInTool: !saved || saved.stayInTool !== false,
+    stayInTool: !!(saved && saved.stayPrefV === 2 && saved.stayInTool === true),
     riskPct: saved && saved.riskPct != null && saved.riskPct !== "" ? String(saved.riskPct) : "1",
     orderType: saved && (saved.orderType === "limit" || saved.orderType === "stop") ? saved.orderType : "market",
     limitPrice: saved && saved.limitPrice != null ? String(saved.limitPrice) : "",
