@@ -154,6 +154,7 @@
   }
   .tv-btn:hover, .tv-caret:hover, .tv-icon:hover { background: #f2f2f2; }
   .tv-btn.active { background: #e8f1fb; box-shadow: inset 0 0 0 1px #0d47a1; }
+  #tv-toolbar #btn-crt.active { background: #e8f1fb; color: #0d47a1; box-shadow: inset 0 0 0 1px #0d47a1; }
   .tv-btn svg, .tv-icon svg, .tv-caret svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .tv-group.has-flyout .tv-btn { width: 26px; border-radius: 6px 0 0 6px; }
   .tv-caret { width: 14px; height: 34px; border-radius: 0 6px 6px 0; color: #555; }
@@ -884,6 +885,7 @@ var TOOLS = [
   { id: "hline", label: "H-Line", title: "Horizontal line" },
   { id: "hray", label: "H-Ray", title: "Horizontal ray" },
   { id: "vline", label: "V-Line", title: "Vertical line" },
+  { id: "crt", label: "CRT", title: "CRT high and low of a candle (click a candle)" },
   { id: "rect", label: "Rect", title: "Rectangle" },
   { id: "fib", label: "Fib", title: "Fibonacci retracement" },
   { id: "fibext", label: "Fib Ext", title: "Fibonacci extension" },
@@ -894,7 +896,7 @@ var TOOLS = [
 ];
 var TOOL_GROUPS = [
   { id: "cursor", tools: ["cursor"] },
-  { id: "lines", tools: ["trend", "ray", "hline", "hray", "vline"] },
+  { id: "lines", tools: ["trend", "ray", "hline", "hray", "vline", "crt"] },
   { id: "fibs", tools: ["fib", "fibext"] },
   { id: "measure", tools: ["measure"] },
   { id: "rect", tools: ["rect"] },
@@ -2071,6 +2073,129 @@ function cloneDrawStyle(src) {
 }
 function styleOf(d) { return cloneDrawStyle(d && d.style); }
 function isLocked(d) { return !!(d && (d.locked || (S && S.lockAll))); }
+/* ---- CRT (Candle Range Theory) indicator ---- */
+var CRT_EXT_BARS = 15, CRT_MAX_SETUPS = 12, CRT_COLORS = { H: "#F23645", L: "#089981" };
+function crtKey(pair, tf, t, side) { return pair + "|" + tf + "|" + t + "|" + side; }
+/* A CRT candle is bar i whose high or low (not both) is swept by the next bar i+1, which then closes back inside bar i's range. Bar i must also be at least as wide as the average of the 14 bars before it (a real range candle), to keep the chart readable. */
+function crtFind(series, from, to) {
+  var out = [], i, j, r, n, hiSw, loSw, avg, cnt;
+  for (i = Math.max(0, from); i <= to && i + 1 < series.length; i++) {
+    r = series[i]; n = series[i + 1];
+    if (!(r.h > r.l)) continue;
+    avg = 0; cnt = 0;
+    for (j = Math.max(0, i - 14); j < i; j++) { avg += series[j].h - series[j].l; cnt++; }
+    if (cnt >= 3 && (r.h - r.l) < avg / cnt) continue;
+    hiSw = n.h > r.h; loSw = n.l < r.l;
+    if (hiSw === loSw) continue;
+    if (n.c > r.h || n.c < r.l) continue;
+    out.push({ i: i, swept: hiSw ? "H" : "L" });
+  }
+  return out;
+}
+function crtEndTime(series, i, tf) {
+  var idx = i + CRT_EXT_BARS, last = series.length - 1;
+  if (idx <= last) return series[idx].t;
+  return series[last].t + (idx - last) * barSizeMs(tf, series);
+}
+function crtSig(d) {
+  var st = styleOf(d);
+  return [d.a.t, d.a.p, d.b ? d.b.t : "", d.b ? d.b.p : "", st.color, st.lineWidth, st.lineStyle, st.extendLeft ? 1 : 0, st.extendRight ? 1 : 0, st.showLabel ? 1 : 0, d.locked ? 1 : 0].join("|");
+}
+function crtEdited(d) { return !d.crt || d.crt.auto === false || crtSig(d) !== d.crt.sig; }
+function crtBuild(series, i, auto, swept, vis) {
+  var r = series[i], bT = crtEndTime(series, i, S.tf), out = [], sides = [["H", r.h], ["L", r.l]];
+  sides.forEach(function (sd) {
+    var st = defaultDrawStyle(), d;
+    st.color = CRT_COLORS[sd[0]];
+    d = finishDrawing({ pair: S.pair, kind: "trend", a: { t: r.t, p: sd[1] }, b: { t: bT, p: sd[1] }, dir: 1, style: st, text: "CRT " + sd[0] });
+    d.crt = { side: sd[0], t: r.t, tf: S.tf, auto: !!auto, vis: vis, swept: swept || null };
+    d.crt.sig = crtSig(d);
+    out.push(d);
+  });
+  return out;
+}
+/* Auto CRT lines are tied to one timeframe, hidden when the indicator is off, and never show before the sweep candle has closed (no future candles in replay). */
+function crtHidden(d) {
+  var s, n, lim;
+  if (!d || !d.crt) return false;
+  s = S.series; n = s ? s.length : 0;
+  if (d.crt.auto) {
+    if (!S.showCrt || d.crt.tf !== S.tf) return true;
+    lim = n >= 2 ? s[n - 2].t : -Infinity;
+    return d.crt.vis > lim;
+  }
+  lim = n ? s[n - 1].t + barSizeMs(S.tf, s) : -Infinity;
+  return d.crt.t > lim;
+}
+function crtTombstone(d) {
+  var k;
+  if (!d || !d.crt || !S) return;
+  if (!S.crtDeleted) S.crtDeleted = [];
+  k = crtKey(d.pair, d.crt.tf, d.crt.t, d.crt.side);
+  if (S.crtDeleted.indexOf(k) < 0) S.crtDeleted.push(k);
+  if (S.crtDeleted.length > 3000) S.crtDeleted = S.crtDeleted.slice(-3000);
+}
+function crtSync(series, visStart, visEnd) {
+  var lastClosed, limit, from, to, found, tLo, tHi, keep, changed = false, existing = {}, tomb = {}, i, d, f, made, k, add = [], r;
+  if (!S || !series || series.length < 3) return;
+  if (S.drag && S.drag.mode === "move") return;
+  lastClosed = series.length - 2;
+  limit = series[lastClosed].t;
+  found = [];
+  if (S.showCrt) {
+    from = Math.max(0, visStart - CRT_EXT_BARS);
+    to = Math.min(lastClosed - 1, visEnd - 1);
+    found = crtFind(series, from, to);
+    if (found.length > CRT_MAX_SETUPS) found = found.slice(-CRT_MAX_SETUPS);
+    tLo = found.length ? series[found[0].i].t : Infinity;
+    tHi = found.length ? series[to].t : -Infinity;
+    if (found.length && found.length < CRT_MAX_SETUPS) tLo = series[from].t;
+  }
+  keep = [];
+  for (i = 0; i < S.drawings.length; i++) {
+    d = S.drawings[i];
+    if (d.crt && d.crt.auto && !crtEdited(d) &&
+      (!S.showCrt || d.pair !== S.pair || d.crt.tf !== S.tf || d.crt.vis > limit || d.crt.t < tLo || d.crt.t > tHi)) { changed = true; continue; }
+    keep.push(d);
+    if (d.crt) existing[crtKey(d.pair, d.crt.tf, d.crt.t, d.crt.side)] = true;
+  }
+  (S.crtDeleted || []).forEach(function (x) { tomb[x] = true; });
+  for (i = 0; i < found.length; i++) {
+    f = found[i]; r = series[f.i];
+    made = crtBuild(series, f.i, true, f.swept, series[f.i + 1].t);
+    made.forEach(function (m) {
+      k = crtKey(m.pair, m.crt.tf, m.crt.t, m.crt.side);
+      if (existing[k] || tomb[k]) return;
+      existing[k] = true; add.push(m);
+    });
+  }
+  if (add.length) { keep = keep.concat(add); changed = true; }
+  if (changed) {
+    S.drawings = keep;
+    if (S.selectedId && !keep.some(function (x) { return x.id === S.selectedId; })) S.selectedId = null;
+  }
+}
+function crtPlaceAt(layout, x) {
+  var series = S.series, idx = indexAtX(layout, x), i, r, have = {}, made, first = null;
+  if (!series || !layout.vis || idx < 0 || idx >= layout.vis.length) return false;
+  i = layout.visStart + idx; r = series[i];
+  if (!r) return false;
+  S.drawings.forEach(function (d) { if (d.crt && d.pair === S.pair && d.crt.tf === S.tf && d.crt.t === r.t) { have[d.crt.side] = d; if (!first || d.crt.side === "H") first = d; } });
+  made = crtBuild(series, i, false, null, r.t).filter(function (m) { return !have[m.crt.side]; });
+  made.forEach(function (m) {
+    var k = crtKey(m.pair, m.crt.tf, m.crt.t, m.crt.side);
+    if (S.crtDeleted) S.crtDeleted = S.crtDeleted.filter(function (z) { return z !== k; });
+    S.drawings.push(m);
+    if (!first || m.crt.side === "H") first = m;
+  });
+  if (first) S.selectedId = first.id;
+  if (!S.stayInTool) setTool("cursor");
+  scheduleDraw(); persist();
+  return true;
+}
+function pairDrawingsNow() {
+  return S.drawings.filter(function (d) { return d.pair === S.pair && !crtHidden(d); });
+}
 function newDraft(kind, a, b) {
   var d = { id: "draft", pair: S.pair, kind: kind, a: a, b: b, dir: b && a && (b.t >= a.t) ? 1 : -1, style: defaultDrawStyle() };
   if (isFibKind(kind)) d.fib = cloneFibPrefs(kind === "fibext" ? S.fibExtPrefs : S.fibPrefs);
@@ -2115,6 +2240,8 @@ function iconSvg(id) {
     hline: '<path d="M3 10 H17"/>',
     hray: '<path d="M7 10 H17"/><circle cx="7" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
     vline: '<path d="M10 3 V17"/>',
+    crt: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17" stroke-dasharray="2 1.6"/>',
+    crtauto: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17"/><circle cx="16" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
     rect: '<rect x="4" y="5" width="12" height="10"/>',
     fib: '<path d="M4 16 L16 4"/><path d="M4 13 H16"/><path d="M4 10 H16"/><path d="M4 7 H16"/>',
     fibext: '<path d="M4 16 L10 8"/><path d="M10 8 H17"/><path d="M10 11 H17"/><path d="M10 5 H17"/>',
@@ -2253,7 +2380,7 @@ function hitDrawing(d, layout, x, y) {
   return null;
 }
 function moveDrawing(d, handle, pt, dt, dp) {
-  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined, style: d.style ? cloneDrawStyle(d.style) : undefined, locked: !!d.locked, orderId: d.orderId };
+  var n = { id: d.id, pair: d.pair, kind: d.kind, a: { t: d.a.t, p: d.a.p }, b: d.b ? { t: d.b.t, p: d.b.p } : undefined, c: d.c ? { t: d.c.t, p: d.c.p } : undefined, dir: d.dir, text: d.text, fib: d.fib ? cloneFibPrefs(d.fib) : undefined, style: d.style ? cloneDrawStyle(d.style) : undefined, locked: !!d.locked, orderId: d.orderId, crt: d.crt };
   if (handle === "body") {
     n.a = { t: n.a.t + dt, p: n.a.p + dp };
     if (n.b) n.b = { t: n.b.t + dt, p: n.b.p + dp };
@@ -2389,6 +2516,15 @@ function drawDrawings(ctx, layout, drawings, selectedId, spec, series, lots, pip
       else if (sty.extendLeft || sty.extendRight) ext = extendThru(layout, xa, ya, xb, yb, (sty.extendLeft && sty.extendRight) ? "both" : (sty.extendRight ? "right" : "left"));
       else ext = { x1: xa, y1: ya, x2: xb, y2: yb };
       ctx.beginPath(); ctx.moveTo(ext.x1, ext.y1); ctx.lineTo(ext.x2, ext.y2); ctx.stroke();
+      if (d.crt && sty.showLabel) {
+        var cx = Math.max(ext.x1, ext.x2), cy = ext.x1 >= ext.x2 ? ext.y1 : ext.y2, cr = layout.padL + layout.plotW;
+        if (cx > cr && ext.x1 !== ext.x2) { cy = ext.y1 + (ext.y2 - ext.y1) * ((cr - ext.x1) / (ext.x2 - ext.x1)); cx = cr; }
+        if (cx > layout.padL + 24) {
+          ctx.setLineDash([]); ctx.font = "600 11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = col;
+          ctx.textBaseline = d.crt.side === "H" ? "bottom" : "top";
+          ctx.fillText(d.text || ("CRT " + d.crt.side), cx - 4, d.crt.side === "H" ? cy - 3 : cy + 3);
+        }
+      }
     } else if (d.b && d.kind === "rect") {
       xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
       if (sty.fill) { ctx.fillStyle = hexToRgba(sty.color || col, sty.fillOpacity / 100); ctx.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya)); }
@@ -2472,7 +2608,7 @@ function persistState(engineSnap) {
   saveSaved({
     v: 3, seed: B.engine.seed, startBalance: S.startBalance, balance: B.balance, leverage: S.leverage,
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
-    showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, showDayLines: S.showDayLines !== false, magnet: S.magnet, favorites: S.favorites.slice(),
+    showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, crtAuto: !!S.showCrt, crtV: 1, crtDeleted: (S.crtDeleted || []).slice(-3000), showDayLines: S.showDayLines !== false, magnet: S.magnet, favorites: S.favorites.slice(),
     nextId: B.nextId, drawId: B.drawId, positions: B.positions, history: B.history, drawings: B.drawings, playing: B.playing,
     fibPrefs: cloneFibPrefs(S.fibPrefs),
     fibExtPrefs: cloneFibPrefs(S.fibExtPrefs),
@@ -2835,7 +2971,8 @@ function drawChart() {
       ctx.fillStyle = CHART.bear; ctx.fillRect(bx, y1, bodyW, bh);
     }
   }
-  var pairDrawings = S.drawings.filter(function (d) { return d.pair === S.pair; });
+  crtSync(series, visStart, visEnd);
+  var pairDrawings = pairDrawingsNow();
   var shown = S.draft ? pairDrawings.concat(S.draft) : pairDrawings;
   var q = S.quotes[S.pair], lots = clampLots(S.lots) || 0.1, pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
   drawDrawings(ctx, layout, shown, S.selectedId, spec, series, lots, pipVal);
@@ -3294,6 +3431,7 @@ function bindOnce() {
     }
     if (tool) { e.stopPropagation(); setTool(tool); return; }
     if (t.id === "btn-replay") { e.stopPropagation(); replayToggleUi(); return; }
+    if (t.id === "btn-crt") { S.showCrt = !S.showCrt; renderToolbar(); drawChart(); persist(); return; }
     if (t.id === "btn-stay") { S.stayInTool = !S.stayInTool; renderToolbar(); persist(); return; }
     if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
     if (t.id === "btn-lock-all") { S.lockAll = !S.lockAll; renderToolbar(); updateContextBar(); persist(); }
@@ -3603,7 +3741,7 @@ function onPointerDown(e) {
     return;
   }
   if (S.tool === "cursor") {
-    var pairDrawings = S.hideDrawings ? [] : S.drawings.filter(function (d) { return d.pair === S.pair; }), hit = null, i, handle, hitD;
+    var pairDrawings = S.hideDrawings ? [] : pairDrawingsNow(), hit = null, i, handle, hitD;
     if (!isTouch) {
       for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle, d: pairDrawings[i] }; break; } }
     }
@@ -3621,6 +3759,7 @@ function onPointerDown(e) {
     return;
   }
   if (S.tool === "text") { S.textEdit = { x: p.x, y: p.y, a: snapTo(layout, p.x, p.y, S.magnet) }; showNote(p.x, p.y); return; }
+  if (S.tool === "crt") { crtPlaceAt(layout, p.x); return; }
   pt = snapTo(layout, p.x, p.y, S.magnet);
   if (S.tool === "hline" || S.tool === "vline") {
     var d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
@@ -3659,7 +3798,7 @@ function onPointerMove(e) {
     clearLongPress();
     if (S.tool === "cursor" || S.drag.intent === "cursor") {
       S.drag = { mode: "pan", startX: S.drag.startX, startY: S.drag.startY, startOffset: S.drag.startOffset, startGap: S.drag.startGap != null ? S.drag.startGap : currentRightGap() };
-    } else if (S.tool === "hline" || S.tool === "vline" || S.tool === "text") {
+    } else if (S.tool === "hline" || S.tool === "vline" || S.tool === "text" || S.tool === "crt") {
       return;
     } else {
       pt = snapTo(layout, S.drag.startX, S.drag.startY, S.magnet);
@@ -3758,6 +3897,7 @@ function onPointerUp(e) {
       showNote(drag.startX, drag.startY);
       return;
     }
+    if (S.tool === "crt") { crtPlaceAt(S.layout, drag.startX); return; }
     if (S.tool === "hline" || S.tool === "vline") {
       pt = snapTo(S.layout, drag.startX, drag.startY, S.magnet);
       d = finishDrawing({ pair: S.pair, kind: S.tool, a: pt, style: defaultDrawStyle() });
@@ -3792,7 +3932,7 @@ function onPointerUp(e) {
 }
 
 function hitAt(layout, x, y) {
-  var list = (S.hideDrawings ? [] : S.drawings.filter(function (d) { return d.pair === S.pair; })), i, handle;
+  var list = (S.hideDrawings ? [] : pairDrawingsNow()), i, handle;
   for (i = list.length - 1; i >= 0; i--) {
     handle = hitDrawing(list[i], layout, x, y);
     if (handle) return { id: list[i].id, kind: list[i].kind, handle: handle };
@@ -3894,6 +4034,7 @@ function removeDrawing(id) {
     if (ord && ord.status === "pending") { cancelOrder(ord.id); return; }
     if (ord) ord.drawId = null;
   }
+  crtTombstone(d);
   S.drawings = S.drawings.filter(function (x) { return x.id !== id; });
   if (S.selectedId === id) S.selectedId = null;
 }
@@ -4201,7 +4342,7 @@ function requestNewSeed() {
   if (S.replay) { setNotice("Exit replay first. A new seed can only start from the live feed."); return; }
   openActionConfirm("Start a new random seed? Open trades will be closed at market, and drawings from this seed will be cleared because their prices will no longer match.", function () {
     if (S.positions.length) flattenAll("flatten");
-    S.drawings = []; S.selectedId = null; S.draft = null; closeFibPanel();
+    S.drawings = []; S.crtDeleted = []; S.selectedId = null; S.draft = null; closeFibPanel();
     var seed = Math.floor(Math.random() * 900000) + 100000;
     S.engine = createEngine(seed); S.quotes = allQuotes(S.engine); resetView();
     lastPosSig = ""; lastHistSig = "";
@@ -4236,7 +4377,7 @@ function selectedDrawing() {
   var i, d;
   for (i = 0; i < S.drawings.length; i++) {
     d = S.drawings[i];
-    if (d.id === S.selectedId) return d;
+    if (d.id === S.selectedId) return crtHidden(d) ? null : d;
   }
   return null;
 }
@@ -4343,6 +4484,7 @@ function renderToolbar() {
   if (actions) {
     actions.innerHTML =
       "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.showCrt ? " active" : "") + "' id='btn-crt' aria-pressed='" + (S.showCrt ? "true" : "false") + "' title='CRT on/off: automatically mark the high and low of each Candle Range Theory candle (a candle whose high or low is swept by the next one, which closes back inside). Off by default.'>" + iconSvg("crtauto") + "</button>" +
       "<button type='button' class='tv-icon" + (S.stayInTool === true ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
@@ -5001,6 +5143,8 @@ function startSession(engine, saved) {
     showSma: !!(saved && saved.showSma),
     showEma: !!(saved && saved.showEma),
     showRsi: !!(saved && saved.showRsi),
+    showCrt: !!(saved && saved.crtV === 1 && saved.crtAuto === true),
+    crtDeleted: saved && Array.isArray(saved.crtDeleted) ? saved.crtDeleted.filter(function (x) { return typeof x === "string"; }).slice(-3000) : [],
     showDayLines: !saved || saved.showDayLines !== false,
     magnet: saved && typeof saved.magnet === "boolean" ? saved.magnet : true,
     favorites: saved && Array.isArray(saved.favorites) && saved.favorites.length ? saved.favorites.filter(function (f) { return TF_VALUES.indexOf(f) >= 0; }) : DEFAULT_FAVORITES.slice(),
