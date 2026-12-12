@@ -2479,7 +2479,7 @@ function persistState(engineSnap) {
     toolbar: cloneToolbar(S.toolbar),
     lastTools: S.lastTools ? Object.assign({}, S.lastTools) : defaultLastTools(),
     hideDrawings: !!S.hideDrawings,
-    stayInTool: S.stayInTool !== false,
+    stayInTool: S.stayInTool === true, stayPrefV: 2,
     riskPct: S.riskPct == null ? "1" : String(S.riskPct),
     orderType: S.orderType || "market",
     limitPrice: S.limitPrice || "",
@@ -3547,14 +3547,14 @@ function bindOnce() {
 
   note.addEventListener("keydown", function (e) {
     if (e.key === "Enter") commitNote();
-    if (e.key === "Escape") { note.style.display = "none"; S.textEdit = null; }
+    if (e.key === "Escape") { note.style.display = "none"; S.textEdit = null; S.tool = "cursor"; renderToolbar(); }
   });
   note.addEventListener("blur", function () { if (S.textEdit) commitNote(); });
 
   window.addEventListener("keydown", function (e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.clickPlace = false; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); drawChart(); }
+    if (e.key === "Escape") { closeFibPanel(); closeFlyouts(); hideTradeMenu(); S.draft = null; S.clickPlace = false; S.quick = null; S.selectedId = null; S.textEdit = null; note.style.display = "none"; S.tool = "cursor"; S.drag = null; initControls(); renderToolbar(); drawChart(); }
     if ((e.key === "Delete" || e.key === "Backspace") && S.selectedId) { removeDrawing(S.selectedId); closeFibPanel(); drawChart(); persist(); }
   });
   window.addEventListener("resize", function () { applyCompactChrome(); clampToolbar(); scheduleDraw(); });
@@ -4343,7 +4343,7 @@ function renderToolbar() {
   if (actions) {
     actions.innerHTML =
       "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
-      "<button type='button' class='tv-icon" + (S.stayInTool !== false ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.stayInTool === true ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
       "<button type='button' class='tv-icon" + (S.hideDrawings ? " active" : "") + "' id='btn-hide-all' title='Hide all drawings'>" + iconSvg("hide") + "</button>" +
@@ -4611,8 +4611,23 @@ function rpBucketStart(tf, t) {
   for (i = 1; i < u.days; i++) s = prevSessionOpen(s - 1000);
   return s;
 }
+/* Weekly and monthly candles are built from calendar weeks and months (weekStart / monthStart of the session day),
+   so stepping must land on the end of a calendar week or month. Counting 5 or 21 sessions from the cursor leaves the
+   candle half-built whenever the cursor is not already on a week or month end (switching timeframe, the latest bar). */
+function rpIsCal(tf) { return tf === "1W" || tf === "1M"; }
+function rpCalKey(tf, t) { var s = fxSessionDayStamp(t); return tf === "1W" ? weekStart(s) : monthStart(s); }
+function rpFirstIdxPastKey(tf, M, key) {
+  var lo = 0, hi = M.length - 1, ans = M.length, mid;
+  while (lo <= hi) { mid = (lo + hi) >> 1; if (rpCalKey(tf, M[mid].t) > key) { ans = mid; hi = mid - 1; } else lo = mid + 1; }
+  return ans;
+}
 function rpForwardTarget(tf, idx, M) {
   var u = rpUnit(tf), tc = M[idx].t, e, i, target, guard = 0;
+  if (rpIsCal(tf)) {
+    target = rpFirstIdxPastKey(tf, M, rpCalKey(tf, tc)) - 1;
+    if (target <= idx && idx < M.length - 1) target = rpFirstIdxPastKey(tf, M, rpCalKey(tf, M[idx + 1].t)) - 1;
+    return Math.min(Math.max(target, idx), M.length - 1);
+  }
   if (u.ms) {
     e = (Math.floor(tc / u.ms) + 1) * u.ms;
     target = rpLastIdxBefore(M, e);
@@ -4626,10 +4641,12 @@ function rpForwardTarget(tf, idx, M) {
   return Math.min(Math.max(target, idx), M.length - 1);
 }
 function rpBackTarget(tf, idx, M) {
+  if (rpIsCal(tf)) return rpFirstIdxPastKey(tf, M, rpCalKey(tf, M[idx].t) - 1) - 1;
   return rpLastIdxBefore(M, rpBucketStart(tf, M[idx].t));
 }
 function rpIdxForClick(tf, t, M) {
   var u = rpUnit(tf), e, s, i;
+  if (rpIsCal(tf)) return rpFirstIdxPastKey(tf, M, t) - 1;
   if (u.ms) e = (Math.floor(t / u.ms) + 1) * u.ms;
   else { s = prevSessionOpen(t); e = s; for (i = 0; i < u.days; i++) e = nextSessionOpen(e + 1000); }
   return rpLastIdxBefore(M, e);
@@ -5004,7 +5021,7 @@ function startSession(engine, saved) {
     toolbar: cloneToolbar(saved && saved.toolbar),
     lastTools: Object.assign(defaultLastTools(), (saved && saved.lastTools) || {}),
     hideDrawings: !!(saved && saved.hideDrawings),
-    stayInTool: !saved || saved.stayInTool !== false,
+    stayInTool: !!(saved && saved.stayPrefV === 2 && saved.stayInTool === true),
     riskPct: saved && saved.riskPct != null && saved.riskPct !== "" ? String(saved.riskPct) : "1",
     orderType: saved && (saved.orderType === "limit" || saved.orderType === "stop") ? saved.orderType : "market",
     limitPrice: saved && saved.limitPrice != null ? String(saved.limitPrice) : "",
