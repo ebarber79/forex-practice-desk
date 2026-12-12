@@ -513,6 +513,37 @@
     #ctrl-row { display: none; }
     #top-overflow { width: min(340px, calc(100vw - 12px)); right: 4px; }
   }
+
+  #coach-panel {
+    position: absolute; z-index: 14; top: 8px; right: 64px; width: min(300px, calc(100% - 140px)); max-height: calc(100% - 56px);
+    overflow: auto; background: #fff; border: 1px solid #d0d0d0; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.16);
+    font-size: 12.5px; line-height: 1.35; color: #111; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  }
+  #coach-panel[hidden] { display: none; }
+  #coach-panel .co-head { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #ececec; position: sticky; top: 0; background: #fff; }
+  #coach-panel .co-title { font-weight: 700; font-size: 12px; margin-right: auto; white-space: nowrap; }
+  #coach-panel .co-tabs { display: inline-flex; gap: 2px; }
+  #coach-panel button { font: inherit; min-height: 28px; padding: 3px 9px; border: 1px solid #cfcfcf; background: #fff; color: #111; border-radius: 6px; cursor: pointer; }
+  #coach-panel button.co-tab { border-color: transparent; padding: 3px 7px; }
+  #coach-panel button.co-tab.on { background: #111; color: #fff; }
+  #coach-panel button.co-x { min-width: 28px; padding: 0 6px; border-color: transparent; font-size: 15px; }
+  #coach-panel button.pri { background: #0d47a1; color: #fff; border-color: #0d47a1; }
+  #coach-panel button.on { background: #e8f1fb; border-color: #0d47a1; color: #0d47a1; }
+  #coach-panel button.co-link { border: none; background: none; text-decoration: underline; color: #555; min-height: 22px; padding: 0 2px; font-size: 11px; }
+  #coach-panel .co-body { padding: 6px 9px 4px; }
+  #coach-panel .co-list { margin: 4px 0 6px; padding-left: 18px; }
+  #coach-panel .co-list li { margin: 3px 0; }
+  #coach-panel .co-msg { margin: 4px 0 6px; }
+  #coach-panel .co-sub { margin: 2px 0; color: #666; font-size: 11.5px; }
+  #coach-panel .co-btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+  #coach-panel .co-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 9px 7px; border-top: 1px solid #ececec; font-size: 11px; color: #555; }
+  #coach-panel .co-keep { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+  #tv-toolbar #btn-coach.active { background: #e8f1fb; color: #0d47a1; box-shadow: inset 0 0 0 1px #0d47a1; }
+  @media (max-width: 700px) {
+    #coach-panel { top: auto; bottom: 34px; left: 6px; right: 6px; width: auto; max-height: 46%; }
+    #coach-panel button { min-height: 34px; }
+    #coach-panel .co-list { font-size: 12px; }
+  }
   #replay-bar {
     position: absolute; z-index: 13; top: 8px; left: 50%; transform: translateX(-50%);
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px;
@@ -732,6 +763,7 @@
         </div>
         <div id="ctx-bar" aria-label="Drawing settings"></div>
         <div id="replay-bar" role="toolbar" aria-label="Bar replay" hidden></div>
+        <div id="coach-panel" role="dialog" aria-label="CRT Coach" hidden></div>
         <div id="tool-anchors"></div>
         <div class="zoom-btns">
           <button type="button" id="zoom-in" title="Zoom in">+</button>
@@ -2208,22 +2240,381 @@ function crtSync(series, visStart, visEnd) {
   }
 }
 function crtPlaceAt(layout, x) {
-  var series = S.series, idx = indexAtX(layout, x), i, r, have = {}, made, first = null;
+  var series = S.series, idx = indexAtX(layout, x), i, r, have = {}, made, first = null, verdict;
   if (!series || !layout.vis || idx < 0 || idx >= layout.vis.length) return false;
   i = layout.visStart + idx; r = series[i];
   if (!r) return false;
+  verdict = coachBeforeMark(i, r);
+  if (verdict === "wrong") return true;
   S.drawings.forEach(function (d) { if (d.crt && d.pair === S.pair && d.crt.tf === S.tf && d.crt.t === r.t) { have[d.crt.side] = d; if (!first || d.crt.side === "H") first = d; } });
   made = crtBuild(series, i, false, null, r.t).filter(function (m) { return !have[m.crt.side]; });
   made.forEach(function (m) {
     var k = crtKey(m.pair, m.crt.tf, m.crt.t, m.crt.side);
     if (S.crtDeleted) S.crtDeleted = S.crtDeleted.filter(function (z) { return z !== k; });
+    if (verdict === "right") { m.crt.coach = true; if (S.coach && S.coach.made) S.coach.made.push(m.id); }
     S.drawings.push(m);
     if (!first || m.crt.side === "H") first = m;
   });
   if (first) S.selectedId = first.id;
   if (!S.stayInTool) setTool("cursor");
+  if (verdict === "right") coachAfterMark();
   scheduleDraw(); persist();
   return true;
+}
+
+/* ---- CRT Coach: a small guided lesson in the chart's tools section ---- */
+var COACH_KEY = "forex-practice-desk-crt-coach-v1", COACH_QUIZ_LEN = 5;
+var COACH_WHY = {
+  range: "Candle 1 is not clearly bigger than the candles before it. A CRT candle needs a bigger-than-usual range (at least 1.1 times the recent average).",
+  inside: "Candle 2 closed outside candle 1's range, so it broke out instead of sweeping and coming back in.",
+  poke: "Candle 2 barely poked past the edge (under 3% of candle 1's range). A sweep should clearly take that high or low.",
+  depth: "Candle 2 poked past the edge but closed too close to it. It must close clearly back inside (at least 10% of the range from the swept edge).",
+  swing: "Candle 1's swept edge is not a swing point: one of the 2 candles before it went as far. The CRT candle should stand out at that edge."
+};
+var COACH_SVG = "<svg viewBox='0 0 260 118' width='100%' role='img' aria-label='Diagram: candle 1 is the CRT candle, candle 2 sweeps its high and closes back inside'>" +
+  "<line x1='20' y1='22' x2='238' y2='22' stroke='#089981' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='18' text-anchor='end' font-size='10' fill='#089981' font-weight='700'>CRT high</text>" +
+  "<line x1='20' y1='100' x2='238' y2='100' stroke='#F23645' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='113' text-anchor='end' font-size='10' fill='#F23645' font-weight='700'>CRT low</text>" +
+  "<line x1='70' y1='22' x2='70' y2='100' stroke='#111' stroke-width='1.5'/><rect x='60' y='38' width='20' height='46' fill='#fff' stroke='#111' stroke-width='1.5'/>" +
+  "<text x='70' y='12' text-anchor='middle' font-size='10' fill='#111' font-weight='700'>1 CRT candle</text>" +
+  "<line x1='150' y1='6' x2='150' y2='66' stroke='#111' stroke-width='1.5'/><rect x='140' y='26' width='20' height='38' fill='#111' stroke='#111' stroke-width='1.5'/>" +
+  "<text x='150' y='83' text-anchor='middle' font-size='10' fill='#111' font-weight='700'>2 sweep</text>" +
+  "<path d='M176 14 L176 10 M170 10 L182 10' stroke='none'/><text x='170' y='36' font-size='9.5' fill='#444'>pokes above</text><text x='170' y='47' font-size='9.5' fill='#444'>the high...</text>" +
+  "<text x='170' y='62' font-size='9.5' fill='#444'>...and closes</text><text x='170' y='73' font-size='9.5' fill='#444'>back inside</text></svg>";
+function coachLoad() {
+  var d = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: true, introSeen: false }, o = null;
+  try { o = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); } catch (e) { o = null; }
+  if (o && typeof o === "object") {
+    ["marked", "firstTry", "quizAsked", "quizCorrect", "best"].forEach(function (k) { if (isFinite(Number(o[k])) && Number(o[k]) >= 0) d[k] = Math.floor(Number(o[k])); });
+    d.keep = o.keep !== false; d.introSeen = !!o.introSeen;
+  }
+  return d;
+}
+function coachSave() { try { if (S && S.coach) localStorage.setItem(COACH_KEY, JSON.stringify(S.coach.prefs)); } catch (e) {} }
+/* Same five rules as crtFind, but reports which ones failed (used for the lesson's near-misses). */
+function crtJudge(series, i) {
+  var r = series[i], n = series[i + 1], j, rng, avg = 0, cnt = 0, hiSw, loSw, failed = [], sw = true;
+  if (!r || !n) return null;
+  rng = r.h - r.l;
+  if (!(rng > 0)) return { ok: false, failed: ["flat"], swept: null };
+  hiSw = n.h > r.h; loSw = n.l < r.l;
+  if (hiSw === loSw) return { ok: false, failed: [hiSw ? "both" : "none"], swept: null };
+  for (j = Math.max(0, i - 14); j < i; j++) { avg += series[j].h - series[j].l; cnt++; }
+  if (cnt >= 3 && rng < CRT_RANGE_MULT * (avg / cnt)) failed.push("range");
+  if (n.c > r.h || n.c < r.l) failed.push("inside");
+  else if (hiSw ? n.c > r.h - CRT_MIN_DEPTH * rng : n.c < r.l + CRT_MIN_DEPTH * rng) failed.push("depth");
+  if ((hiSw ? n.h - r.h : r.l - n.l) < CRT_MIN_POKE * rng) failed.push("poke");
+  for (j = Math.max(0, i - CRT_SWING_BARS); j < i; j++) if (hiSw ? series[j].h >= r.h : series[j].l <= r.l) { sw = false; break; }
+  if (!sw) failed.push("swing");
+  return { ok: !failed.length, failed: failed, swept: hiSw ? "H" : "L" };
+}
+function coachIndexOf(series, t) {
+  var lo = 0, hi = series.length - 1, mid;
+  while (lo <= hi) { mid = (lo + hi) >> 1; if (series[mid].t === t) return mid; if (series[mid].t < t) lo = mid + 1; else hi = mid - 1; }
+  return -1;
+}
+/* Only closed candles of the series on screen are ever used, so in replay nothing past the cursor is read. */
+function coachCandidates(kind) {
+  var s = S.series, out = [], i, j, found, last;
+  if (!s || s.length < 24) return out;
+  last = s.length - 3;
+  if (kind === "real") {
+    found = crtFind(s, 6, last);
+    found.slice(-40).forEach(function (f) { out.push({ i: f.i, real: true, failed: [], swept: f.swept }); });
+  } else {
+    for (i = Math.max(6, last - 700); i <= last; i++) {
+      j = crtJudge(s, i);
+      if (j && !j.ok && j.swept && j.failed.length === 1 && COACH_WHY[j.failed[0]]) out.push({ i: i, real: false, failed: j.failed, swept: j.swept });
+    }
+  }
+  return out;
+}
+function coachPickCandidate(kind) {
+  var c = S.coach, s = S.series, list = coachCandidates(kind), fresh;
+  fresh = list.filter(function (x) { return !c.used[S.pair + "|" + S.tf + "|" + s[x.i].t]; });
+  if (!fresh.length) { if (!list.length) return null; fresh = list; }
+  return fresh[Math.floor(Math.random() * fresh.length)];
+}
+/* Scroll and zoom so the two candles sit in the middle of the chart. */
+function coachFocus(iL, iR) {
+  var s = S.series, c, nSlots, startIndex, gap, mid = (iL + iR) / 2;
+  if (!s || !s.length) return;
+  c = clampCount(Math.max(36, (iR - iL) * 4));
+  nSlots = c + defaultPadBars(c);
+  startIndex = mid - nSlots / 2;
+  gap = (nSlots - 1) - ((s.length - 1) - startIndex);
+  applyRightGap(gap, c, s.length);
+  S.priceScale = { auto: true, minP: 0, maxP: 1 }; S.autoRange = null; S.forceFit = true;
+  updateNavButtons();
+}
+function coachRound(kind, cand) {
+  var s = S.series, c = S.coach, t = s[cand.i].t, st = s[cand.i + 1].t;
+  c.used[S.pair + "|" + S.tf + "|" + t] = true;
+  return { kind: kind, t: t, st: st, swept: cand.swept, real: cand.real, failed: cand.failed, tf: S.tf, pair: S.pair, tries: 0, hint: 0, state: "asking", answered: null };
+}
+function coachNewFind() {
+  var c = S.coach, cand, s = S.series, i;
+  if (!c) return;
+  S.selectedId = null;
+  cand = coachPickCandidate("real");
+  c.step = "find"; c.pending = false;
+  if (!cand) { c.round = null; c.hl = null; c.msg = "No clear CRT setup in the loaded candles yet. Try another timeframe, or come back after more candles have formed."; coachRender(); return; }
+  i = cand.i;
+  c.round = coachRound("find", cand);
+  c.hl = { zone: [s[Math.max(0, i - 4)].t, s[Math.min(i + 3, s.length - 2)].t] };
+  c.msg = "A CRT setup has formed inside the shaded zone. Click the CRT candle with the CRT tool.";
+  coachFocus(Math.max(0, i - 4), Math.min(i + 3, s.length - 2));
+  if (S.tool !== "crt") setTool("crt");
+  coachRender(); scheduleDraw();
+}
+function coachQuizStart() {
+  var c = S.coach;
+  c.step = "quiz"; c.q = { n: 0, correct: 0, total: COACH_QUIZ_LEN, done: false };
+  if (S.tool === "crt") setTool("cursor");
+  coachQuizNext();
+}
+function coachQuizNext() {
+  var c = S.coach, kind, cand, s = S.series, i;
+  c.step = "quiz"; c.pending = false;
+  if (c.q.n >= c.q.total) {
+    c.q.done = true; c.round = null; c.hl = null;
+    if (c.q.correct > c.prefs.best) c.prefs.best = c.q.correct;
+    coachSave(); coachRender(); scheduleDraw(); return;
+  }
+  kind = Math.random() < 0.5 ? "real" : "near";
+  cand = coachPickCandidate(kind) || coachPickCandidate(kind === "real" ? "near" : "real");
+  if (!cand) { c.round = null; c.hl = null; c.msg = "Not enough candles on this chart for a quiz yet. Try another timeframe."; coachRender(); return; }
+  i = cand.i;
+  c.round = coachRound("quiz", cand);
+  c.hl = { pair: [s[i].t, s[i + 1].t], labels: true };
+  c.msg = "";
+  coachFocus(i, i + 1);
+  coachRender(); scheduleDraw();
+}
+function coachAnswer(yes) {
+  var c = S.coach, r = c && c.round, ok, why, edge;
+  if (!r || r.kind !== "quiz" || r.answered !== null) return;
+  r.answered = yes; ok = (yes === r.real);
+  c.q.n++; if (ok) c.q.correct++;
+  c.prefs.quizAsked++; if (ok) c.prefs.quizCorrect++;
+  edge = r.swept === "H" ? "high" : "low";
+  if (r.real) why = "It is a CRT: candle 2 swept candle 1's " + edge + " and closed back inside, candle 1 is a clear range candle and a swing, and the sweep and close are clear.";
+  else why = "It is not a CRT. " + COACH_WHY[r.failed[0]];
+  c.msg = (ok ? "Correct! " : "Not this time. ") + why;
+  coachSave(); coachRender(); scheduleDraw();
+}
+/* Called by the CRT tool before it marks a candle. Returns "right", "wrong", or null when the lesson is not asking. */
+function coachBeforeMark(i, bar) {
+  var c = S && S.coach, r = c && c.open && c.step === "find" ? c.round : null, s = S.series, hint;
+  if (!r || r.state !== "asking" || r.tf !== S.tf || r.pair !== S.pair) return null;
+  if (bar.t === r.t) return "right";
+  r.tries++;
+  if (i === coachIndexOf(s, r.st)) hint = "That is the sweep candle (the second one). The CRT candle is the one just before it: the candle whose high or low got swept.";
+  else hint = "Not that one. Look for a big candle whose high or low gets poked by the next candle, which then closes back inside its range.";
+  if (r.tries === 1) { c.msg = hint; r.hint = Math.max(r.hint, 1); }
+  else if (r.tries === 2) { c.msg = hint + " I have outlined the two candles to narrow it down."; c.hl = { zone: c.hl && c.hl.zone, pair: [r.t, r.st], labels: true }; r.hint = 2; }
+  else { coachReveal(); }
+  coachRender(); scheduleDraw();
+  return "wrong";
+}
+function coachAfterMark() {
+  var c = S.coach, r = c.round, edge = r.swept === "H" ? "high" : "low";
+  r.state = "solved";
+  c.prefs.marked++; if (r.tries === 0 && r.hint === 0) c.prefs.firstTry++;
+  coachSave();
+  c.hl = { pair: [r.t, r.st], ring: r.t, labels: true };
+  c.msg = "Yes! That is the CRT candle. The next candle swept its " + edge + " and closed back inside. Its high (green) and low (red) are now marked.";
+  coachRender(); scheduleDraw();
+}
+function coachReveal() {
+  var c = S.coach, r = c && c.round, edge;
+  if (!r || r.kind !== "find" || r.state !== "asking") return;
+  edge = r.swept === "H" ? "high" : "low";
+  r.state = "revealed";
+  c.hl = { pair: [r.t, r.st], ring: r.t, labels: true };
+  c.msg = "Here it is: candle 1 (ringed) is the CRT candle. Candle 2 swept its " + edge + " and closed back inside. Try the next one.";
+  coachRender(); scheduleDraw();
+}
+function coachTick(series) {
+  var c = S && S.coach, r;
+  if (!c || !c.open || c.pending) return;
+  r = c.round;
+  if (!r || !series || series.length < 4) return;
+  if (r.tf !== S.tf || r.pair !== S.pair || coachIndexOf(series, r.t) < 0 || coachIndexOf(series, r.st) < 0 || r.st > series[series.length - 2].t) {
+    c.pending = true;
+    setTimeout(function () {
+      if (!S.coach || !S.coach.open) return;
+      if (S.coach.step === "find") coachNewFind();
+      else if (S.coach.step === "quiz" && !S.coach.q.done) { S.coach.pending = false; coachQuizNext(); }
+      else S.coach.pending = false;
+    }, 0);
+  }
+}
+function coachOverlay(ctx, layout) {
+  var c = S && S.coach, hl = c && c.open ? c.hl : null, vis = layout.vis, slot = layout.slot, r0 = layout.padL + layout.plotW;
+  if (!hl || !vis || !vis.length) return;
+  function xOf(t) {
+    var k;
+    for (k = 0; k < vis.length; k++) if (vis[k].t === t) return xAtSeries(layout, layout.visStart + k);
+    return null;
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.rect(layout.padL, layout.padT, layout.plotW, layout.plotH); ctx.clip();
+  if (hl.zone) {
+    var za = xOf(hl.zone[0]), zb = xOf(hl.zone[1]);
+    if (za !== null && zb !== null) {
+      ctx.fillStyle = "rgba(255,179,0,0.07)"; ctx.fillRect(za - slot / 2, layout.padT, zb - za + slot, layout.plotH);
+      ctx.strokeStyle = "rgba(230,149,0,0.9)"; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+      ctx.strokeRect(za - slot / 2, layout.padT + 0.5, zb - za + slot, layout.plotH - 1); ctx.setLineDash([]);
+    }
+  }
+  if (hl.pair) {
+    var pa = xOf(hl.pair[0]), pb = xOf(hl.pair[1]);
+    if (pa !== null && pb !== null) {
+      ctx.fillStyle = "rgba(41,98,255,0.07)"; ctx.fillRect(pa - slot / 2, layout.padT, pb - pa + slot, layout.plotH);
+      ctx.strokeStyle = "rgba(41,98,255,0.9)"; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+      ctx.strokeRect(pa - slot / 2, layout.padT + 0.5, pb - pa + slot, layout.plotH - 1); ctx.setLineDash([]);
+      if (hl.labels) {
+        ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        var dx = (pb - pa) < 22 ? 9 : 0;
+        [[pa - dx, "1"], [pb + dx, "2"]].forEach(function (p) {
+          ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(p[0], layout.padT + 12, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.fillText(p[1], p[0], layout.padT + 12.5);
+        });
+      }
+    }
+  }
+  if (hl.ring) {
+    var ra = xOf(hl.ring);
+    if (ra !== null) {
+      ctx.strokeStyle = "#089981"; ctx.lineWidth = 2; ctx.strokeRect(ra - slot / 2 + 1, layout.padT + 22, slot - 2, layout.plotH - 24);
+      ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillStyle = "#089981";
+      ctx.fillText("CRT candle", Math.min(Math.max(ra, layout.padL + 36), r0 - 36), layout.plotH + layout.padT - 4);
+    }
+  }
+  ctx.restore();
+}
+function coachProgressLine() {
+  var p = S.coach.prefs;
+  return "Marked " + p.marked + " (" + p.firstTry + " first try) &middot; Quiz " + p.quizCorrect + "/" + p.quizAsked + " right &middot; Best " + p.best + "/" + COACH_QUIZ_LEN;
+}
+function coachRender() {
+  var el = document.getElementById("coach-panel"), c = S && S.coach, h = "", r, tabs, body = "", btn;
+  if (!el) return;
+  if (!c || !c.open) { el.hidden = true; el.innerHTML = ""; return; }
+  function b(act, label, cls, title) { return "<button type='button' data-coach='" + act + "' class='" + (cls || "") + "'" + (title ? " title='" + title + "'" : "") + ">" + label + "</button>"; }
+  tabs = [["intro", "Learn"], ["find", "Practice"], ["quiz", "Quiz"]].map(function (t) { return "<button type='button' data-coach='tab-" + t[0] + "' class='co-tab" + (c.step === t[0] ? " on" : "") + "'>" + t[1] + "</button>"; }).join("");
+  h += "<div class='co-head'><span class='co-title'>CRT Coach</span><span class='co-tabs'>" + tabs + "</span>" +
+    "<button type='button' data-coach='fold' class='co-x' title='" + (c.folded ? "Show the lesson" : "Fold the lesson") + "' aria-label='Fold'>" + (c.folded ? "&#9662;" : "&#9652;") + "</button>" +
+    "<button type='button' data-coach='close' class='co-x' title='Close the coach' aria-label='Close'>&times;</button></div>";
+  if (!c.folded) {
+    r = c.round;
+    if (c.step === "intro") {
+      body += COACH_SVG +
+        "<ol class='co-list'><li><b>The CRT candle</b> is a candle with a bigger-than-usual range. Its high and low are the <b>CRT range</b>.</li>" +
+        "<li>The <b>next candle sweeps</b> one side: it pokes past the CRT high (or low)...</li>" +
+        "<li>...and then <b>closes back inside</b> the range. That is a CRT. Mark the CRT candle's high and low with the CRT tool.</li></ol>" +
+        "<div class='co-btns'>" + b("start", "Start practice", "pri") + b("tab-quiz", "Quiz me") + "</div>";
+    } else if (c.step === "find") {
+      body += "<p class='co-msg'>" + (c.msg || "") + "</p><div class='co-btns'>";
+      if (r && r.state === "asking") {
+        body += b("tool", "Use CRT tool", S.tool === "crt" ? "on" : "", "Select the CRT tool, then click the CRT candle") + b("hint", "Hint") + b("reveal", "Show answer");
+      } else body += b("next", r ? "Next setup" : "Try again", "pri");
+      body += "</div>";
+      if (r && r.state === "asking") body += "<p class='co-sub'>Tries: " + r.tries + " of 3</p>";
+    } else if (c.step === "quiz") {
+      if (c.q.done) {
+        body += "<p class='co-msg'><b>Quiz done: " + c.q.correct + " of " + c.q.total + " right.</b> " + (c.q.correct === c.q.total ? "Perfect score!" : c.q.correct >= 3 ? "Nice work. Try again for a perfect score." : "Keep practicing. The Practice tab shows real setups.") + "</p>" +
+          "<div class='co-btns'>" + b("quiz-again", "Quiz again", "pri") + b("tab-find", "Practice") + "</div>";
+      } else {
+        body += "<p class='co-sub'>Question " + Math.min(c.q.n + (r && r.answered !== null ? 0 : 1), c.q.total) + " of " + c.q.total + " &middot; " + c.q.correct + " right so far</p>" +
+          "<p class='co-msg'>" + (r && r.answered === null ? "Candle 1 is the possible CRT candle and candle 2 is the possible sweep. Is this a CRT?" : (c.msg || "")) + "</p><div class='co-btns'>";
+        if (r && r.answered === null) body += b("yes", "Yes, a CRT", "pri") + b("no", "No");
+        else body += b("qnext", c.q.n >= c.q.total ? "See score" : "Next question", "pri");
+        body += "</div>";
+      }
+    }
+    h += "<div class='co-body'>" + body + "</div>" +
+      "<div class='co-foot'><span>" + coachProgressLine() + "</span>" +
+      "<label class='co-keep' title='When you close the coach, keep the CRT lines you marked in practice'><input type='checkbox' data-coach='keep'" + (c.prefs.keep ? " checked" : "") + "> Keep my lines</label>" +
+      b("restart", c.confirmRestart ? "Sure? Tap again" : "Restart", "co-link", "Reset your coach progress") + "</div>";
+  }
+  el.innerHTML = h; el.hidden = false;
+}
+function coachOpen() {
+  var c, el = document.getElementById("coach-panel");
+  if (!S || !el) return;
+  coachInit();
+  if (S.coach && S.coach.open) return;
+  c = { open: true, folded: false, step: "intro", prefs: coachLoad(), round: null, hl: null, q: { n: 0, correct: 0, total: COACH_QUIZ_LEN, done: false }, used: {}, msg: "", pending: false, confirmRestart: false, made: [] };
+  S.coach = c;
+  if (c.prefs.introSeen) coachNewFind(); else coachRender();
+  renderToolbar(); scheduleDraw();
+}
+function coachClose() {
+  var c = S && S.coach, el = document.getElementById("coach-panel");
+  if (!c) return;
+  if (c.prefs && c.prefs.keep === false) {
+    S.drawings = S.drawings.filter(function (d) { return !(d.crt && d.crt.coach && c.made && c.made.indexOf(d.id) >= 0); });
+    if (S.selectedId && !S.drawings.some(function (d) { return d.id === S.selectedId; })) S.selectedId = null;
+  }
+  coachSave();
+  S.coach = null;
+  if (el) { el.hidden = true; el.innerHTML = ""; }
+  if (S.tool === "crt") setTool("cursor");
+  renderToolbar(); scheduleDraw(); persist();
+}
+function coachGo(step) {
+  var c = S.coach;
+  if (!c) return;
+  c.confirmRestart = false;
+  S.selectedId = null;
+  if (step === "intro") { c.step = "intro"; c.hl = null; c.round = null; c.msg = ""; if (S.tool === "crt") setTool("cursor"); coachRender(); scheduleDraw(); return; }
+  if (step === "find") { c.prefs.introSeen = true; coachSave(); coachNewFind(); return; }
+  if (step === "quiz") { c.prefs.introSeen = true; coachSave(); coachQuizStart(); }
+}
+function coachPanelClick(e) {
+  var t = e.target.closest ? e.target.closest("[data-coach]") : null, a, c = S && S.coach;
+  if (!t || !c) return;
+  a = t.getAttribute("data-coach");
+  if (a === "keep") return;
+  if (a === "close") { coachClose(); return; }
+  if (a === "fold") { c.folded = !c.folded; coachRender(); return; }
+  if (a === "restart") {
+    if (!c.confirmRestart) { c.confirmRestart = true; coachRender(); setTimeout(function () { if (S.coach === c && c.confirmRestart) { c.confirmRestart = false; coachRender(); } }, 3500); return; }
+    c.prefs = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: c.prefs.keep, introSeen: false }; c.used = {};
+    c.confirmRestart = false; coachSave(); coachGo("intro"); return;
+  }
+  if (a.indexOf("tab-") === 0) { coachGo(a.slice(4)); return; }
+  if (a === "start") { coachGo("find"); return; }
+  if (a === "tool") { setTool("crt"); coachRender(); return; }
+  if (a === "hint") {
+    var r = c.round;
+    if (r && r.state === "asking") {
+      r.hint = Math.max(r.hint, 1);
+      if (r.hint === 1 && !r.hinted) { r.hinted = true; c.msg = "Look for a big candle whose high or low gets poked by the next candle, which then closes back inside its range. The CRT candle is the first of the two."; }
+      else { r.hint = 2; c.hl = { zone: c.hl && c.hl.zone, pair: [r.t, r.st], labels: true }; c.msg = "I have outlined the two candles. Which of them is the CRT candle: the one whose high or low got swept?"; }
+      coachRender(); scheduleDraw();
+    }
+    return;
+  }
+  if (a === "reveal") { coachReveal(); return; }
+  if (a === "next") { coachNewFind(); return; }
+  if (a === "quiz-again") { coachQuizStart(); return; }
+  if (a === "qnext") { coachQuizNext(); return; }
+  if (a === "yes") { coachAnswer(true); return; }
+  if (a === "no") { coachAnswer(false); return; }
+}
+function coachInit() {
+  var el = document.getElementById("coach-panel");
+  if (!el || el._coachWired) return;
+  el._coachWired = true;
+  el.addEventListener("click", coachPanelClick);
+  el.addEventListener("change", function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute("data-coach") === "keep" && S.coach) { S.coach.prefs.keep = !!e.target.checked; coachSave(); }
+  });
+  ["pointerdown", "pointerup", "pointermove", "touchstart", "touchend", "wheel", "dblclick"].forEach(function (ev) {
+    el.addEventListener(ev, function (e) { e.stopPropagation(); });
+  });
 }
 function pairDrawingsNow() {
   return S.drawings.filter(function (d) { return d.pair === S.pair && !crtHidden(d); });
@@ -2273,6 +2664,7 @@ function iconSvg(id) {
     hray: '<path d="M7 10 H17"/><circle cx="7" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
     vline: '<path d="M10 3 V17"/>',
     crt: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17" stroke-dasharray="2 1.6"/>',
+    coach: '<path d="M2 8 L10 4 L18 8 L10 12 Z"/><path d="M5 10 V14 C7 16.5 13 16.5 15 14 V10"/><path d="M18 8 V13"/>',
     crtauto: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17"/><circle cx="16" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
     rect: '<rect x="4" y="5" width="12" height="10"/>',
     fib: '<path d="M4 16 L16 4"/><path d="M4 13 H16"/><path d="M4 10 H16"/><path d="M4 7 H16"/>',
@@ -3004,10 +3396,12 @@ function drawChart() {
     }
   }
   crtSync(series, visStart, visEnd);
+  coachTick(series);
   var pairDrawings = pairDrawingsNow();
   var shown = S.draft ? pairDrawings.concat(S.draft) : pairDrawings;
   var q = S.quotes[S.pair], lots = clampLots(S.lots) || 0.1, pipVal = q ? pipValuePerLot(spec, q.mid) : pipValuePerLot(spec, spec.start);
   drawDrawings(ctx, layout, shown, S.selectedId, spec, series, lots, pipVal);
+  coachOverlay(ctx, layout);
   if (S.quick) drawDrawings(ctx, layout, [{ id: "quick", pair: S.pair, kind: "measure", a: S.quick.a, b: S.quick.b }], null, spec, series, lots, pipVal);
   if (S.replayPick && S.hover && S.hover.x >= padL && S.hover.x <= padL + plotW) {
     ctx.save();
@@ -3463,6 +3857,7 @@ function bindOnce() {
     }
     if (tool) { e.stopPropagation(); setTool(tool); return; }
     if (t.id === "btn-replay") { e.stopPropagation(); replayToggleUi(); return; }
+    if (t.id === "btn-coach") { if (S.coach && S.coach.open) coachClose(); else coachOpen(); return; }
     if (t.id === "btn-crt") { S.showCrt = !S.showCrt; renderToolbar(); drawChart(); persist(); return; }
     if (t.id === "btn-stay") { S.stayInTool = !S.stayInTool; renderToolbar(); persist(); return; }
     if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
@@ -4517,6 +4912,7 @@ function renderToolbar() {
     actions.innerHTML =
       "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.showCrt ? " active" : "") + "' id='btn-crt' aria-pressed='" + (S.showCrt ? "true" : "false") + "' title='CRT on/off: automatically mark the high and low of each Candle Range Theory candle (a candle whose high or low is swept by the next one, which closes back inside). Off by default.'>" + iconSvg("crtauto") + "</button>" +
+      "<button type='button' class='tv-icon" + (S.coach && S.coach.open ? " active" : "") + "' id='btn-coach' aria-pressed='" + (S.coach && S.coach.open ? "true" : "false") + "' title='CRT Coach: a short guided lesson on spotting a CRT and marking it on this chart, with practice and a quiz.'>" + iconSvg("coach") + "</button>" +
       "<button type='button' class='tv-icon" + (S.stayInTool === true ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
