@@ -2074,23 +2074,55 @@ function cloneDrawStyle(src) {
 function styleOf(d) { return cloneDrawStyle(d && d.style); }
 function isLocked(d) { return !!(d && (d.locked || (S && S.lockAll))); }
 /* ---- CRT (Candle Range Theory) indicator ---- */
-var CRT_EXT_BARS = 15, CRT_MAX_SETUPS = 12, CRT_COLORS = { H: "#F23645", L: "#089981" };
+var CRT_EXT_BARS = 15, CRT_MAX_SETUPS = 6, CRT_COLORS = { H: "#089981", L: "#F23645" }, CRT_OLD_COLORS = { H: "#F23645", L: "#089981" };
+var CRT_RANGE_MULT = 1.1, CRT_SWING_BARS = 2, CRT_MIN_POKE = 0.03, CRT_MIN_DEPTH = 0.10;
 function crtKey(pair, tf, t, side) { return pair + "|" + tf + "|" + t + "|" + side; }
-/* A CRT candle is bar i whose high or low (not both) is swept by the next bar i+1, which then closes back inside bar i's range. Bar i must also be at least as wide as the average of the 14 bars before it (a real range candle), to keep the chart readable. */
+/* A CRT setup: bar i (the CRT / range candle) and the next bar i+1 (the sweep candle). Only clear, obvious setups qualify:
+   1. bar i+1 sweeps exactly one side of bar i (its high is above bar i's high, or its low is below bar i's low, not both) and closes back inside bar i's range;
+   2. bar i is a real range candle: its range is at least 1.1x the average range of the 14 bars before it;
+   3. bar i is a swing on the swept side: for a high sweep its high is above the highs of the 2 bars before it, for a low sweep its low is below their lows;
+   4. the sweep is clear: it pokes at least 3% of bar i's range beyond the swept side;
+   5. the close is clearly back inside: at least 10% of bar i's range back from the swept side.
+   Only bars up to and including the sweep candle are read, and the sweep candle must be closed, so replay never uses future candles. */
 function crtFind(series, from, to) {
-  var out = [], i, j, r, n, hiSw, loSw, avg, cnt;
+  var out = [], i, j, r, n, hiSw, loSw, avg, cnt, rng, swingOk;
   for (i = Math.max(0, from); i <= to && i + 1 < series.length; i++) {
-    r = series[i]; n = series[i + 1];
-    if (!(r.h > r.l)) continue;
+    r = series[i]; n = series[i + 1]; rng = r.h - r.l;
+    if (!(rng > 0)) continue;
     avg = 0; cnt = 0;
     for (j = Math.max(0, i - 14); j < i; j++) { avg += series[j].h - series[j].l; cnt++; }
-    if (cnt >= 3 && (r.h - r.l) < avg / cnt) continue;
+    if (cnt >= 3 && rng < CRT_RANGE_MULT * (avg / cnt)) continue;
     hiSw = n.h > r.h; loSw = n.l < r.l;
     if (hiSw === loSw) continue;
     if (n.c > r.h || n.c < r.l) continue;
+    if ((hiSw ? n.h - r.h : r.l - n.l) < CRT_MIN_POKE * rng) continue;
+    if (hiSw ? n.c > r.h - CRT_MIN_DEPTH * rng : n.c < r.l + CRT_MIN_DEPTH * rng) continue;
+    swingOk = true;
+    for (j = Math.max(0, i - CRT_SWING_BARS); j < i; j++) {
+      if (hiSw ? series[j].h >= r.h : series[j].l <= r.l) { swingOk = false; break; }
+    }
+    if (!swingOk) continue;
     out.push({ i: i, swept: hiSw ? "H" : "L" });
   }
   return out;
+}
+/* Lines saved by the first CRT build used the opposite colours; swap them unless the user picked a colour. */
+function crtMigrateColors() {
+  var list = [S.drawings, S.replay && S.replay.live ? S.replay.live.drawings : null], li, i, d, want, untouched;
+  for (li = 0; li < list.length; li++) {
+    if (!list[li]) continue;
+    for (i = 0; i < list[li].length; i++) {
+      d = list[li][i];
+      if (!d || !d.crt || !d.crt.side || d.crt.cv === 2) continue;
+      want = CRT_OLD_COLORS[d.crt.side];
+      if (d.style && typeof d.style.color === "string" && d.style.color.toUpperCase() === want) {
+        untouched = d.crt.sig === crtSig(d);
+        d.style = cloneDrawStyle(d.style); d.style.color = CRT_COLORS[d.crt.side];
+        if (untouched) d.crt.sig = crtSig(d);
+      }
+      d.crt.cv = 2;
+    }
+  }
 }
 function crtEndTime(series, i, tf) {
   var idx = i + CRT_EXT_BARS, last = series.length - 1;
@@ -2136,34 +2168,34 @@ function crtTombstone(d) {
   if (S.crtDeleted.length > 3000) S.crtDeleted = S.crtDeleted.slice(-3000);
 }
 function crtSync(series, visStart, visEnd) {
-  var lastClosed, limit, from, to, found, tLo, tHi, keep, changed = false, existing = {}, tomb = {}, i, d, f, made, k, add = [], r;
+  var lastClosed, limit, found, keepT = {}, keep, changed = false, existing = {}, tomb = {}, i, d, f, made, k, add = [], mine;
   if (!S || !series || series.length < 3) return;
   if (S.drag && S.drag.mode === "move") return;
+  crtMigrateColors();
   lastClosed = series.length - 2;
   limit = series[lastClosed].t;
   found = [];
   if (S.showCrt) {
-    from = Math.max(0, visStart - CRT_EXT_BARS);
-    to = Math.min(lastClosed - 1, visEnd - 1);
-    found = crtFind(series, from, to);
+    /* the 6 most recent qualifying setups up to the last closed bar, wherever they are on the chart */
+    found = crtFind(series, 0, lastClosed - 1);
     if (found.length > CRT_MAX_SETUPS) found = found.slice(-CRT_MAX_SETUPS);
-    tLo = found.length ? series[found[0].i].t : Infinity;
-    tHi = found.length ? series[to].t : -Infinity;
-    if (found.length && found.length < CRT_MAX_SETUPS) tLo = series[from].t;
+    found.forEach(function (x) { keepT[series[x.i].t] = true; });
   }
   keep = [];
   for (i = 0; i < S.drawings.length; i++) {
     d = S.drawings[i];
+    mine = d.pair === S.pair && d.crt && d.crt.tf === S.tf;
     if (d.crt && d.crt.auto && !crtEdited(d) &&
-      (!S.showCrt || d.pair !== S.pair || d.crt.tf !== S.tf || d.crt.vis > limit || d.crt.t < tLo || d.crt.t > tHi)) { changed = true; continue; }
+      (!S.showCrt || d.pair !== S.pair || d.crt.tf !== S.tf || d.crt.vis > limit || (mine && !keepT[d.crt.t]))) { changed = true; continue; }
     keep.push(d);
     if (d.crt) existing[crtKey(d.pair, d.crt.tf, d.crt.t, d.crt.side)] = true;
   }
   (S.crtDeleted || []).forEach(function (x) { tomb[x] = true; });
   for (i = 0; i < found.length; i++) {
-    f = found[i]; r = series[f.i];
+    f = found[i];
     made = crtBuild(series, f.i, true, f.swept, series[f.i + 1].t);
     made.forEach(function (m) {
+      m.crt.cv = 2;
       k = crtKey(m.pair, m.crt.tf, m.crt.t, m.crt.side);
       if (existing[k] || tomb[k]) return;
       existing[k] = true; add.push(m);
