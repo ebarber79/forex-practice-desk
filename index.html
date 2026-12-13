@@ -521,6 +521,8 @@
   }
   #coach-panel[hidden] { display: none; }
   #coach-panel .co-head { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #ececec; position: sticky; top: 0; background: #fff; }
+  #coach-panel .co-head { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #coach-panel .co-grip { color: #8a8a8a; font-size: 14px; letter-spacing: -3px; margin-right: 2px; }
   #coach-panel .co-title { font-weight: 700; font-size: 12px; margin-right: auto; white-space: nowrap; }
   #coach-panel .co-tabs { display: inline-flex; gap: 2px; }
   #coach-panel button { font: inherit; min-height: 28px; padding: 3px 9px; border: 1px solid #cfcfcf; background: #fff; color: #111; border-radius: 6px; cursor: pointer; }
@@ -2263,6 +2265,7 @@ function crtPlaceAt(layout, x) {
 }
 
 /* ---- CRT Coach: a small guided lesson in the chart's tools section ---- */
+var COACH_POS_KEY = "forex-practice-desk-crt-coach-pos-v1";
 var COACH_KEY = "forex-practice-desk-crt-coach-v1", COACH_QUIZ_LEN = 5;
 var COACH_WHY = {
   range: "Candle 1 is not clearly bigger than the candles before it. A CRT candle needs a bigger-than-usual range (at least 1.1 times the recent average).",
@@ -2288,6 +2291,81 @@ function coachLoad() {
     d.keep = o.keep !== false; d.introSeen = !!o.introSeen;
   }
   return d;
+}
+function coachPosLoad() {
+  var o = null;
+  try { o = JSON.parse(localStorage.getItem(COACH_POS_KEY) || "null"); } catch (e) { o = null; }
+  return o && isFinite(Number(o.x)) && isFinite(Number(o.y)) ? { x: Number(o.x), y: Number(o.y), w: isFinite(Number(o.w)) ? Number(o.w) : 0 } : null;
+}
+function coachPosSave(p) {
+  try { if (p) localStorage.setItem(COACH_POS_KEY, JSON.stringify(p)); else localStorage.removeItem(COACH_POS_KEY); } catch (e) {}
+}
+function coachBoxRect() { var b = document.getElementById("chart-box"); return b ? b.getBoundingClientRect() : null; }
+/* Put the panel where the user (or the auto-nudge) put it, always fully inside the chart. No position = the stylesheet default. */
+function coachApplyPos() {
+  var c = S && S.coach, el = document.getElementById("coach-panel"), box, r, w, h, x, y;
+  if (!el) return;
+  el.style.maxHeight = c && c.squeeze ? Math.floor(c.squeeze) + "px" : "";
+  if (!c || !c.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; return; }
+  box = coachBoxRect(); if (!box || !box.width) return;
+  if (!c.pos.w) { r = el.getBoundingClientRect(); c.pos.w = Math.round(r.width); }
+  w = Math.min(c.pos.w, box.width - 8);
+  el.style.width = w + "px"; el.style.right = "auto"; el.style.bottom = "auto";
+  h = el.getBoundingClientRect().height;
+  x = Math.max(0, Math.min(c.pos.x, box.width - w)); y = Math.max(0, Math.min(c.pos.y, box.height - h));
+  el.style.left = x + "px"; el.style.top = y + "px";
+}
+function coachResetPos() {
+  var c = S && S.coach;
+  if (!c) return;
+  c.pos = null; c.userPos = null; coachPosSave(null);
+  coachApplyPos(); c.needNudge = true; coachRender(); scheduleDraw();
+}
+/* When a new example is shown, make sure the panel is not sitting on its candles. Only the runtime position moves; the saved one is the user's own. */
+function coachNudge(layout) {
+  var c = S && S.coach, hl = c && c.hl, el = document.getElementById("coach-panel"), box, span, vis, k, t, x, x0 = Infinity, x1 = -Infinity, yT = Infinity, yB = -Infinity, r, w, h, bw, bh, xs, ys, a, b, left;
+  if (!c) return;
+  c.needNudge = false;
+  c.squeeze = 0;
+  span = hl && (hl.pair || hl.zone);
+  if (!span || !el || el.hidden) return;
+  box = coachBoxRect(); if (!box || !box.width) return;
+  vis = layout.vis;
+  for (k = 0; k < vis.length; k++) {
+    t = vis[k].t;
+    if (t >= span[0] && t <= span[1]) {
+      x = xAtSeries(layout, layout.visStart + k);
+      if (x - layout.slot / 2 < x0) x0 = x - layout.slot / 2; if (x + layout.slot / 2 > x1) x1 = x + layout.slot / 2;
+      if (yOfPrice(layout, vis[k].h) < yT) yT = yOfPrice(layout, vis[k].h); if (yOfPrice(layout, vis[k].l) > yB) yB = yOfPrice(layout, vis[k].l);
+    }
+  }
+  if (!isFinite(x0)) return;
+  r = el.getBoundingClientRect(); w = r.width; h = r.height; bw = box.width; bh = box.height;
+  function hit(px, py) { return px < x1 + 10 && px + w > x0 - 10 && py < yB + 10 && py + h > yT - 10; }
+  if (!hit(r.left - box.left, r.top - box.top)) return;
+  left = bw <= 700 ? 62 : 66;
+  xs = [r.left - box.left, bw - w - 6, left]; ys = [6, bh - h - 34, r.top - box.top];
+  for (a = 0; a < ys.length; a++) for (b = 0; b < xs.length; b++) {
+    if (xs[b] < 0 || ys[a] < 0 || xs[b] + w > bw + 0.5 || ys[a] + h > bh + 0.5) continue;
+    if (!hit(xs[b], ys[a])) { c.pos = { x: Math.round(xs[b]), y: Math.round(ys[a]), w: Math.round(w) }; coachApplyPos(); return; }
+  }
+  /* Nothing is fully clear at this size (a tall example on a small screen, with the panel as wide as the chart).
+     First try parking the panel level with the middle of the gap above or below the example when it fits there at full height;
+     otherwise squeeze the panel (it scrolls) into the larger of those two gaps. Only the runtime position changes. */
+  var gapTop = Math.max(0, yT - 10 - 6), gapBotTop = yB + 10, gapBot = Math.max(0, bh - 6 - gapBotTop), cx = Math.max(0, Math.min(r.left - box.left, bw - w));
+  var tries = [[gapTop, 6, h, 0], [gapBot, bh - 6 - h, h, 1], [gapTop, 6, Math.min(h, gapTop), 0], [gapBot, gapBotTop, Math.min(h, gapBot), 1]];
+  for (a = 0; a < tries.length; a++) {
+    if (a < 2 && tries[a][0] < h) continue;
+    if (a >= 2 && tries[a][2] < 90) continue;
+    if (a >= 2 && tries[a][3]) tries[a][1] = bh - 6 - tries[a][2];
+    c.pos = { x: Math.round(cx), y: Math.round(tries[a][1]), w: Math.round(w) };
+    coachApplyPos();
+    if (a >= 2) { c.squeeze = tries[a][2]; el.style.maxHeight = Math.floor(tries[a][2]) + "px"; }
+    r = el.getBoundingClientRect();
+    if (!(r.left - box.left < x1 + 10 && r.right - box.left > x0 - 10 && r.top - box.top < yB + 10 && r.bottom - box.top > yT - 10)) return;
+    c.squeeze = 0; el.style.maxHeight = "";
+  }
+  c.pos = null; coachApplyPos();
 }
 function coachSave() { try { if (S && S.coach) localStorage.setItem(COACH_KEY, JSON.stringify(S.coach.prefs)); } catch (e) {} }
 /* Same five rules as crtFind, but reports which ones failed (used for the lesson's near-misses). */
@@ -2363,6 +2441,7 @@ function coachNewFind() {
   c.hl = { zone: [s[Math.max(0, i - 4)].t, s[Math.min(i + 3, s.length - 2)].t] };
   c.msg = "A CRT setup has formed inside the shaded zone. Click the CRT candle with the CRT tool.";
   coachFocus(Math.max(0, i - 4), Math.min(i + 3, s.length - 2));
+  c.needNudge = true;
   if (S.tool !== "crt") setTool("crt");
   coachRender(); scheduleDraw();
 }
@@ -2388,6 +2467,7 @@ function coachQuizNext() {
   c.hl = { pair: [s[i].t, s[i + 1].t], labels: true };
   c.msg = "";
   coachFocus(i, i + 1);
+  c.needNudge = true;
   coachRender(); scheduleDraw();
 }
 function coachAnswer(yes) {
@@ -2450,6 +2530,7 @@ function coachTick(series) {
   }
 }
 function coachOverlay(ctx, layout) {
+  if (S && S.coach && S.coach.needNudge) coachNudge(layout);
   var c = S && S.coach, hl = c && c.open ? c.hl : null, vis = layout.vis, slot = layout.slot, r0 = layout.padL + layout.plotW;
   if (!hl || !vis || !vis.length) return;
   function xOf(t) {
@@ -2503,7 +2584,7 @@ function coachRender() {
   if (!c || !c.open) { el.hidden = true; el.innerHTML = ""; return; }
   function b(act, label, cls, title) { return "<button type='button' data-coach='" + act + "' class='" + (cls || "") + "'" + (title ? " title='" + title + "'" : "") + ">" + label + "</button>"; }
   tabs = [["intro", "Learn"], ["find", "Practice"], ["quiz", "Quiz"]].map(function (t) { return "<button type='button' data-coach='tab-" + t[0] + "' class='co-tab" + (c.step === t[0] ? " on" : "") + "'>" + t[1] + "</button>"; }).join("");
-  h += "<div class='co-head'><span class='co-title'>CRT Coach</span><span class='co-tabs'>" + tabs + "</span>" +
+  h += "<div class='co-head' title='Drag here to move the coach'><span class='co-grip' aria-hidden='true'>&#8942;&#8942;</span><span class='co-title'>CRT Coach</span><span class='co-tabs'>" + tabs + "</span>" +
     "<button type='button' data-coach='fold' class='co-x' title='" + (c.folded ? "Show the lesson" : "Fold the lesson") + "' aria-label='Fold'>" + (c.folded ? "&#9662;" : "&#9652;") + "</button>" +
     "<button type='button' data-coach='close' class='co-x' title='Close the coach' aria-label='Close'>&times;</button></div>";
   if (!c.folded) {
@@ -2536,9 +2617,11 @@ function coachRender() {
     h += "<div class='co-body'>" + body + "</div>" +
       "<div class='co-foot'><span>" + coachProgressLine() + "</span>" +
       "<label class='co-keep' title='When you close the coach, keep the CRT lines you marked in practice'><input type='checkbox' data-coach='keep'" + (c.prefs.keep ? " checked" : "") + "> Keep my lines</label>" +
+      (c.pos ? b("resetpos", "Reset position", "co-link", "Put the coach back where it started") : "") +
       b("restart", c.confirmRestart ? "Sure? Tap again" : "Restart", "co-link", "Reset your coach progress") + "</div>";
   }
   el.innerHTML = h; el.hidden = false;
+  coachApplyPos();
 }
 function coachOpen() {
   var c, el = document.getElementById("coach-panel");
@@ -2546,8 +2629,13 @@ function coachOpen() {
   coachInit();
   if (S.coach && S.coach.open) return;
   c = { open: true, folded: false, step: "intro", prefs: coachLoad(), round: null, hl: null, q: { n: 0, correct: 0, total: COACH_QUIZ_LEN, done: false }, used: {}, msg: "", pending: false, confirmRestart: false, made: [] };
+  c.saved = { sma: !!S.showSma, ema: !!S.showEma, rsi: !!S.showRsi, crt: !!S.showCrt, day: S.showDayLines !== false };
+  c.userPos = coachPosLoad(); c.pos = c.userPos; c.needNudge = false;
   S.coach = c;
+  S.showSma = false; S.showEma = false; S.showRsi = false; S.showCrt = false; S.showDayLines = false;
+  initControls();
   if (c.prefs.introSeen) coachNewFind(); else coachRender();
+  coachApplyPos();
   renderToolbar(); scheduleDraw();
 }
 function coachClose() {
@@ -2558,8 +2646,10 @@ function coachClose() {
     if (S.selectedId && !S.drawings.some(function (d) { return d.id === S.selectedId; })) S.selectedId = null;
   }
   coachSave();
+  if (c.saved) { S.showSma = c.saved.sma; S.showEma = c.saved.ema; S.showRsi = c.saved.rsi; S.showCrt = c.saved.crt; S.showDayLines = c.saved.day; }
   S.coach = null;
-  if (el) { el.hidden = true; el.innerHTML = ""; }
+  initControls();
+  if (el) { el.hidden = true; el.innerHTML = ""; el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; }
   if (S.tool === "crt") setTool("cursor");
   renderToolbar(); scheduleDraw(); persist();
 }
@@ -2578,7 +2668,8 @@ function coachPanelClick(e) {
   a = t.getAttribute("data-coach");
   if (a === "keep") return;
   if (a === "close") { coachClose(); return; }
-  if (a === "fold") { c.folded = !c.folded; coachRender(); return; }
+  if (a === "fold") { c.folded = !c.folded; if (!c.folded) c.needNudge = true; coachRender(); scheduleDraw(); return; }
+  if (a === "resetpos") { coachResetPos(); return; }
   if (a === "restart") {
     if (!c.confirmRestart) { c.confirmRestart = true; coachRender(); setTimeout(function () { if (S.coach === c && c.confirmRestart) { c.confirmRestart = false; coachRender(); } }, 3500); return; }
     c.prefs = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: c.prefs.keep, introSeen: false }; c.used = {};
@@ -2612,6 +2703,46 @@ function coachInit() {
   el.addEventListener("change", function (e) {
     if (e.target && e.target.getAttribute && e.target.getAttribute("data-coach") === "keep" && S.coach) { S.coach.prefs.keep = !!e.target.checked; coachSave(); }
   });
+  (function () {
+    var dr = null, lastTap = 0;
+    el.addEventListener("pointerdown", function (e) {
+      var c = S && S.coach, box, r;
+      if (!c || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (!e.target.closest || !e.target.closest(".co-head") || e.target.closest("button, input, a, label")) return;
+      box = coachBoxRect(); if (!box) return;
+      r = el.getBoundingClientRect();
+      dr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: r.left - box.left, y0: r.top - box.top, w: Math.round(r.width), moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    el.addEventListener("pointermove", function (e) {
+      var c = S && S.coach, dx, dy;
+      if (!dr || !c || e.pointerId !== dr.id) return;
+      dx = e.clientX - dr.sx; dy = e.clientY - dr.sy;
+      if (!dr.moved && Math.hypot(dx, dy) < 5) return;
+      dr.moved = true;
+      if (c.squeeze) { c.squeeze = 0; el.style.maxHeight = ""; }
+      c.pos = { x: dr.x0 + dx, y: dr.y0 + dy, w: dr.w };
+      coachApplyPos();
+      e.preventDefault();
+    });
+    function end(e) {
+      var c = S && S.coach, d = dr, now, r, box;
+      if (!d || (e && e.pointerId !== d.id)) return;
+      dr = null;
+      try { el.releasePointerCapture(d.id); } catch (err) {}
+      if (!c) return;
+      if (d.moved) {
+        r = el.getBoundingClientRect(); box = coachBoxRect();
+        c.pos = { x: Math.round(Math.max(0, Math.min(r.left - box.left, box.width - r.width))), y: Math.round(Math.max(0, Math.min(r.top - box.top, box.height - r.height))), w: Math.round(r.width) };
+        c.userPos = c.pos; coachPosSave(c.pos); coachRender(); scheduleDraw();
+      } else {
+        now = Date.now();
+        if (now - lastTap < 380) { lastTap = 0; coachResetPos(); } else lastTap = now;
+      }
+    }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  })();
   ["pointerdown", "pointerup", "pointermove", "touchstart", "touchend", "wheel", "dblclick"].forEach(function (ev) {
     el.addEventListener(ev, function (e) { e.stopPropagation(); });
   });
@@ -2748,33 +2879,35 @@ function handlePts(d, layout) {
   }
   return pts;
 }
-function hitDrawing(d, layout, x, y) {
-  var pts = handlePts(d, layout), i, h, xa, ya, xb, yb, dir, lft, rgt, top, bot, lv, p;
-  for (i = 0; i < pts.length; i++) { h = pts[i]; if (Math.hypot(x - h.x, y - h.y) <= 8) return h.handle; }
+function hitDrawing(d, layout, x, y, tol) {
+  var bt = tol || 7, ht = tol ? tol + 6 : 8, pts = handlePts(d, layout), i, h, xa, ya, xb, yb, dir, lft, rgt, top, bot, lv, p;
+  /* On a short line the end grabs must not swallow its whole body, so shrink them for fingers. */
+  if (tol && pts.length >= 2) ht = Math.min(ht, Math.max(9, Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) * 0.3));
+  for (i = 0; i < pts.length; i++) { h = pts[i]; if (Math.hypot(x - h.x, y - h.y) <= ht) return h.handle; }
   xa = xOfTime(layout, d.a.t); ya = yOfPrice(layout, d.a.p);
   if (d.kind === "hline" || d.kind === "hray") {
-    if (Math.abs(y - ya) > 7) return null;
+    if (Math.abs(y - ya) > bt) return null;
     if (d.kind === "hline") return "body";
     dir = d.dir || 1;
     if (dir === 1 && x + 4 >= xa) return "body";
     if (dir === -1 && x - 4 <= xa) return "body";
     return null;
   }
-  if (d.kind === "vline") return Math.abs(x - xa) <= 7 ? "body" : null;
+  if (d.kind === "vline") return Math.abs(x - xa) <= bt ? "body" : null;
   if (d.kind === "text") return Math.hypot(x - xa, y - ya) <= 16 ? "body" : null;
   if (!d.b) return null;
   xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
   if (d.kind === "trend" || d.kind === "ray") {
     if (d.kind === "ray") {
       var rr = extendThru(layout, xa, ya, xb, yb, "ray");
-      return distToSeg(x, y, rr.x1, rr.y1, rr.x2, rr.y2) <= 7 ? "body" : null;
+      return distToSeg(x, y, rr.x1, rr.y1, rr.x2, rr.y2) <= bt ? "body" : null;
     }
     var stt = styleOf(d), ext;
     if (stt.extendLeft || stt.extendRight) {
       ext = extendThru(layout, xa, ya, xb, yb, (stt.extendLeft && stt.extendRight) ? "both" : (stt.extendRight ? "right" : "left"));
-      return distToSeg(x, y, ext.x1, ext.y1, ext.x2, ext.y2) <= 7 ? "body" : null;
+      return distToSeg(x, y, ext.x1, ext.y1, ext.x2, ext.y2) <= bt ? "body" : null;
     }
-    return distToSeg(x, y, xa, ya, xb, yb) <= 7 ? "body" : null;
+    return distToSeg(x, y, xa, ya, xb, yb) <= bt ? "body" : null;
   }
   if (d.kind === "long" || d.kind === "short") {
     var pg = positionBoxGeom(layout, d), yTpHit = d.c ? yOfPrice(layout, d.c.p) : yb;
@@ -2792,7 +2925,7 @@ function hitDrawing(d, layout, x, y) {
   }
   if (isFibKind(d.kind)) {
     var st = fibStyle(d), xr = fibXRange(layout, d, st), lvList = st.levels, li;
-    if (st.trendline && distToSeg(x, y, xa, ya, xb, yb) <= 7) return "body";
+    if (st.trendline && distToSeg(x, y, xa, ya, xb, yb) <= bt) return "body";
     if (x < xr.x0 - 6 || x > xr.x1 + 6) return null;
     for (li = 0; li < lvList.length; li++) {
       if (!lvList[li].on) continue;
@@ -3026,13 +3159,19 @@ function persistBook() {
   L = rp.live;
   return { engine: rp.liveEngine, balance: L.balance, positions: L.positions, history: L.history, drawings: rpMergedDrawings(), journal: L.journal, nextId: L.nextId, drawId: S.drawId, nextOrderId: L.nextOrderId || 1, playing: rp.wasPlaying };
 }
+/* While the coach is open the indicators are switched off for a clean lesson chart. The saved preferences must keep the user's real choices, so they are written from the snapshot taken when the coach opened. */
+function coachInd() {
+  var sv = S && S.coach && S.coach.saved;
+  if (sv) return sv;
+  return { sma: !!S.showSma, ema: !!S.showEma, rsi: !!S.showRsi, crt: !!S.showCrt, day: S.showDayLines !== false };
+}
 function persistState(engineSnap) {
   if (!S) return;
   var B = persistBook(), pe0 = B.engine.pairs[PAIR_IDS[0]];
   saveSaved({
     v: 3, seed: B.engine.seed, startBalance: S.startBalance, balance: B.balance, leverage: S.leverage,
     lots: S.lots, slPips: S.slPips, tpPips: S.tpPips, pair: S.pair, tf: S.tf, speed: S.speed,
-    showSma: S.showSma, showEma: S.showEma, showRsi: S.showRsi, crtAuto: !!S.showCrt, crtV: 1, crtDeleted: (S.crtDeleted || []).slice(-3000), showDayLines: S.showDayLines !== false, magnet: S.magnet, favorites: S.favorites.slice(),
+    showSma: coachInd().sma, showEma: coachInd().ema, showRsi: coachInd().rsi, crtAuto: coachInd().crt, crtV: 1, crtDeleted: (S.crtDeleted || []).slice(-3000), showDayLines: coachInd().day, magnet: S.magnet, favorites: S.favorites.slice(),
     nextId: B.nextId, drawId: B.drawId, positions: B.positions, history: B.history, drawings: B.drawings, playing: B.playing,
     fibPrefs: cloneFibPrefs(S.fibPrefs),
     fibExtPrefs: cloneFibPrefs(S.fibExtPrefs),
@@ -4138,6 +4277,7 @@ function onTimeAxis(layout, y) {
   return y >= top && y <= layout.h;
 }
 
+var TOUCH_HIT = 14; /* finger-sized grab distance for lines and their ends */
 function onPointerDown(e) {
   var layout = S.layout, pt, p, canvas, isTouch;
   if (!layout) return;
@@ -4163,6 +4303,13 @@ function onPointerDown(e) {
   }
   if (S.replayPick) { S.drag = { mode: "rpick", x: p.x }; S.hover = { i: indexAtX(layout, p.x), x: p.x, y: p.y }; scheduleDraw(); return; }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
+  if (isTouch && S.tool === "cursor" && !S.hideDrawings) {
+    /* A finger on the drawing that is already selected (its body or an end) drags that drawing, like the mouse does. Anything else pans the chart; a tap selects. */
+    var selD = null, selH = null, j;
+    if (S.selectedId) { for (j = 0; j < S.drawings.length; j++) if (S.drawings[j].id === S.selectedId) selD = S.drawings[j]; }
+    if (selD && selD.pair === S.pair && !crtHidden(selD) && !isLocked(selD)) selH = hitDrawing(selD, layout, p.x, p.y, TOUCH_HIT);
+    if (selH) { S.drag = { mode: "move", id: selD.id, handle: selH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
+  }
   if (isTouch && S.tool === "cursor") {
     S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor", _moved: false };
     armLongPress(p.x, p.y);
@@ -4305,7 +4452,7 @@ function onPointerUp(e) {
   if (drag.mode === "pending") {
     p = e ? boxXY(e) : null;
     if (drag.intent === "cursor" || S.tool === "cursor") {
-      var hit = hitAt(S.layout, drag.startX, drag.startY), now = Date.now(), opened = false;
+      var hit = hitAt(S.layout, drag.startX, drag.startY, TOUCH_HIT), now = Date.now(), opened = false;
       if (hit) {
         if (S.selectedId === hit.id && isFibKind(hit.kind) && S._lastFibTap && now - S._lastFibTap < 450) {
           openFibPanel(hit.id); opened = true; S._lastFibTap = 0;
@@ -4359,11 +4506,14 @@ function onPointerUp(e) {
   }
 }
 
-function hitAt(layout, x, y) {
-  var list = (S.hideDrawings ? [] : pairDrawingsNow()), i, handle;
-  for (i = list.length - 1; i >= 0; i--) {
-    handle = hitDrawing(list[i], layout, x, y);
-    if (handle) return { id: list[i].id, kind: list[i].kind, handle: handle };
+function hitAt(layout, x, y, tol) {
+  var list = (S.hideDrawings ? [] : pairDrawingsNow()), i, handle, steps = tol ? [undefined, 10, tol] : [undefined], k;
+  /* A finger gets the nearest line, not the top one: try a tight grab first, then wider ones. */
+  for (k = 0; k < steps.length; k++) {
+    for (i = list.length - 1; i >= 0; i--) {
+      handle = hitDrawing(list[i], layout, x, y, steps[k]);
+      if (handle) return { id: list[i].id, kind: list[i].kind, handle: handle };
+    }
   }
   return null;
 }
@@ -5149,7 +5299,10 @@ function openDrawSettings(id) { openFibPanel(id); }
    separate replay account. The live account, open trades, journal and drawings are stashed and restored on exit. */
 var RP_SPEEDS = { "0.5x": 0.5, "1x": 1, "2x": 2, "5x": 5, "10x": 10, "30x": 30 };
 var RP_SPEED_LIST = ["0.5x", "1x", "2x", "5x", "10x", "30x"];
-var RP_MIN_IDX = 120, RP_JUMP = 10;
+var RP_MIN_IDX = 15840, RP_JUMP = 10;
+/* The oldest replay start. Only the last few weeks of 1m history exist, and every timeframe is built from it, so a start any earlier
+   would leave 4H, 1H and 15m with a handful of candles behind the cursor while 1D still shows years. 15840 minutes is 66 four-hour candles, a full default screen. */
+function rpMinIdx(M) { return Math.min(RP_MIN_IDX, Math.max(120, (M || rpMinutes()).length - 1200)); }
 var rpMsgTimer = 0, rpMsgText = "";
 
 function rpLiveEngine() { return S && S.replay ? S.replay.liveEngine : (S ? S.engine : null); }
@@ -5309,7 +5462,7 @@ function rpRefresh(big) {
 }
 function rpFloor() {
   var rp = S.replay;
-  return Math.max(RP_MIN_IDX, rp.events ? rp.eventIdx : -1);
+  return Math.max(rpMinIdx(), rp.events ? rp.eventIdx : -1);
 }
 function replayForward(n) {
   var rp = S.replay, M, tf, target, i;
@@ -5338,7 +5491,7 @@ function replayBack(n) {
   }
   rpSetPlaying(false);
   rpSetCursor(target);
-  if (blocked) rpSay("Stopped at your replay trade. Going back further would change its result.");
+  if (blocked) rpSay(rp.events && rp.eventIdx >= rpMinIdx() ? "Stopped at your replay trade. Going back further would change its result." : "That's the earliest replay bar.");
   rpRefresh(n > 1);
   return true;
 }
@@ -5425,13 +5578,13 @@ function replayPickAt(t) {
   if (!isFinite(t) || !M.length) return false;
   if (!rp && t >= M[M.length - 1].t) { rpSay("Click a candle to the left of the latest one."); return false; }
   idx = rpIdxForClick(tf, t, M);
-  if (idx < RP_MIN_IDX) { idx = RP_MIN_IDX; early = true; }
-  if (M.length < RP_MIN_IDX + 12) { rpSay("Not enough history yet to start a replay."); return false; }
+  if (idx < rpMinIdx(M)) { idx = rpMinIdx(M); early = true; }
+  if (M.length < rpMinIdx(M) + 12) { rpSay("Not enough history yet to start a replay."); return false; }
   if (!rp) {
     idx = Math.min(idx, M.length - 2);
     S.replayPick = false;
     replayBegin(idx);
-    rpSay(early ? "Replay data starts here (the oldest minute bars kept)." : "");
+    rpSay(early ? "Earliest replay start: the minute history behind it is what 4H, 1H and 15m candles are built from, so it keeps enough for every timeframe." : "");
     return true;
   }
   idx = Math.min(idx, rp.idx);
@@ -5440,7 +5593,7 @@ function replayPickAt(t) {
   rpSetPlaying(false);
   if (idx !== rp.idx) rpSetCursor(idx);
   rpRefresh(true); renderToolbar();
-  if (early) rpSay("Replay data starts here (the oldest minute bars kept).");
+  if (early) rpSay("Earliest replay start: the minute history behind it is what 4H, 1H and 15m candles are built from, so it keeps enough for every timeframe.");
   return true;
 }
 function replayStartPick() {
