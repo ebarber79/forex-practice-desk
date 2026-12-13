@@ -536,7 +536,8 @@
   #coach-panel button.pri { background: #0d47a1; color: #fff; border-color: #0d47a1; }
   #coach-panel button.on { background: #e8f1fb; border-color: #0d47a1; color: #0d47a1; }
   #coach-panel button.co-link { border: none; background: none; text-decoration: underline; color: #555; min-height: 22px; padding: 0 2px; font-size: 11px; }
-  #coach-panel .co-svg { max-height: 70px; }
+  #coach-panel .co-svg { max-height: 175px; display: block; }
+  #coach-panel .co-cap { margin: 2px 0 4px; }
   #coach-panel .co-body { padding: 6px 9px 4px; }
   #coach-panel .co-list { margin: 4px 0 6px; padding-left: 18px; }
   #coach-panel .co-list li { margin: 3px 0; }
@@ -2304,15 +2305,81 @@ var COACH_WHY = {
   depth: "Candle 2 poked past the edge but closed too close to it. It must close clearly back inside (at least 10% of the range from the swept edge).",
   swing: "Candle 1's swept edge is not a swing point: one of the 2 candles before it went as far. The CRT candle should stand out at that edge."
 };
-var COACH_SVG = "<svg class='co-svg' viewBox='0 0 260 118' width='100%' role='img' aria-label='Diagram: candle 1 is the CRT candle, candle 2 sweeps its high and closes back inside'>" +
-  "<line x1='20' y1='22' x2='238' y2='22' stroke='#089981' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='18' text-anchor='end' font-size='10' fill='#089981' font-weight='700'>CRT high</text>" +
-  "<line x1='20' y1='100' x2='238' y2='100' stroke='#F23645' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='113' text-anchor='end' font-size='10' fill='#F23645' font-weight='700'>CRT low</text>" +
-  "<line x1='70' y1='22' x2='70' y2='100' stroke='#111' stroke-width='1.5'/><rect x='60' y='38' width='20' height='46' fill='#fff' stroke='#111' stroke-width='1.5'/>" +
-  "<text x='70' y='12' text-anchor='middle' font-size='10' fill='#111' font-weight='700'>1 CRT candle</text>" +
-  "<line x1='150' y1='6' x2='150' y2='66' stroke='#111' stroke-width='1.5'/><rect x='140' y='26' width='20' height='38' fill='#111' stroke='#111' stroke-width='1.5'/>" +
-  "<text x='150' y='83' text-anchor='middle' font-size='10' fill='#111' font-weight='700'>2 sweep</text>" +
-  "<path d='M176 14 L176 10 M170 10 L182 10' stroke='none'/><text x='170' y='36' font-size='9.5' fill='#444'>pokes above</text><text x='170' y='47' font-size='9.5' fill='#444'>the high...</text>" +
-  "<text x='170' y='62' font-size='9.5' fill='#444'>...and closes</text><text x='170' y='73' font-size='9.5' fill='#444'>back inside</text></svg>";
+/* ---------- Learn lesson pictures: one drawn scene per CRT type, built from candle data so each picture can be checked against its text ---------- */
+function coachMirror(b) { return { o: 110 - b.o, h: 110 - b.l, l: 110 - b.h, c: 110 - b.c }; }
+function coachSceneData(L) {
+  var C1 = { o: 44, h: 80, l: 30, c: 70 }, sw = (L === 2 || L === 4) ? "L" : "H", cs, S = { type: L, sweep: sw, h: 132, tags: [], brackets: [], extra: [] }, m = function (arr) { return sw === "L" ? arr.map(coachMirror) : arr; };
+  if (L === 1) {
+    cs = m([C1, { o: 72, h: 92, l: 52, c: 58 }, { o: 58, h: 60, l: 31, c: 34 }]);
+    S.candles = cs; S.r = 0; S.tags = [[0, "1", "range"], [1, "2", "sweep"], [2, "3", "delivery"]];
+  } else if (L === 2) {
+    cs = m([C1, { o: 74, h: 92, l: 32, c: 36 }]);
+    S.candles = cs; S.r = 0; S.tags = [[0, "1", "range"], [1, "2", "sweep + delivery"]];
+  } else if (L === 3) {
+    cs = m([C1, { o: 50, h: 72, l: 46, c: 66 }, { o: 64, h: 68, l: 42, c: 48 }, { o: 52, h: 74, l: 50, c: 70 }, { o: 72, h: 92, l: 56, c: 62 }, { o: 60, h: 62, l: 31, c: 34 }]);
+    S.candles = cs; S.r = 0; S.inside = [1, 3]; S.purge = 4; S.tags = [[0, "1", "range"], [4, "3", "purge"], [5, "", "delivery"]];
+    S.brackets = [[1, 3, "2", "3 inside candles"]];
+  } else if (L === 4) {
+    cs = m([C1, { o: 70, h: 96, l: 48, c: 58 }, { o: 58, h: 60, l: 46, c: 50 }, { o: 50, h: 52, l: 40, c: 42 }, { o: 42, h: 44, l: 31, c: 33 }]);
+    S.candles = cs; S.r = 0; S.purge = 1; S.tags = [[0, "1", "range"], [1, "2", "wide purge"]];
+    S.brackets = [[2, 4, "3", "delivery"]];
+  } else {
+    cs = m([{ o: 64, h: 74, l: 58, c: 72 }, { o: 70, h: 82, l: 62, c: 66 }, { o: 66, h: 76, l: 60, c: 62 }, C1, { o: 72, h: 92, l: 52, c: 58 }, { o: 58, h: 60, l: 31, c: 34 }]);
+    S.candles = cs; S.r = 3; S.old = 1; S.purge = 4; S.h = 160; S.tags = [[1, "1", "old high"], [3, "", "candle 1"], [4, "", "candle 2"], [5, "2", "trade candle 3"]];
+  }
+  return S;
+}
+function coachSceneSvg(L) {
+  var d = coachSceneData(L), W = 260, H = d.h, n = d.candles.length, x0 = 14, x1 = 186, step = (x1 - x0) / n, cw = Math.min(15, step * 0.6), out = [], sw = d.sweep, r = d.candles[d.r], HI = sw === "H";
+  function Y(p) { return 12 + (110 - p) * 1.05 - (sw === "L" ? 0 : 0) + (HI ? 0 : 0); }
+  function X(k) { return x0 + (k + 0.5) * step; }
+  function top(p) { return Y(p); }
+  var hiP = Math.max(r.h, r.l), loP = Math.min(r.h, r.l);
+  var edgeTop = HI ? r.h : r.l, edgeOther = HI ? r.l : r.h;
+  out.push("<svg class='co-svg' viewBox='0 0 " + W + " " + H + "' width='100%' role='img' aria-label='" + COACH_LEVELS[L].name + ": " + coachSceneCaption(L).replace(/'/g, "") + "'>");
+  /* the range of candle 1: the swept edge and the other end */
+  out.push("<line x1='" + (X(d.r) - cw / 2 - 4) + "' y1='" + Y(r.h) + "' x2='" + x1 + "' y2='" + Y(r.h) + "' stroke='#089981' stroke-width='1.4' stroke-dasharray='5 3'/><text x='" + (W - 4) + "' y='" + (Y(r.h) - 3) + "' text-anchor='end' font-size='9.5' fill='#089981' font-weight='700'>CRT high</text>");
+  out.push("<line x1='" + (X(d.r) - cw / 2 - 4) + "' y1='" + Y(r.l) + "' x2='" + x1 + "' y2='" + Y(r.l) + "' stroke='#F23645' stroke-width='1.4' stroke-dasharray='5 3'/><text x='" + (W - 4) + "' y='" + (Y(r.l) + 11) + "' text-anchor='end' font-size='9.5' fill='#F23645' font-weight='700'>CRT low</text>");
+  if (d.old != null) {
+    var op = d.candles[d.old], kp = HI ? op.h : op.l;
+    out.push("<line x1='" + (X(d.old) - cw) + "' y1='" + Y(kp) + "' x2='" + x1 + "' y2='" + Y(kp) + "' stroke='#e69500' stroke-width='1.2' stroke-dasharray='2 3'/><text x='" + (W - 4) + "' y='" + (Y(kp) - 3 - (HI ? 12 : -22)) + "' text-anchor='end' font-size='9.5' fill='#b36b00' font-weight='700'>" + (HI ? "old high = key level" : "old low = key level") + "</text>");
+  }
+  d.candles.forEach(function (b, k) {
+    var up = b.c >= b.o, x = X(k), bt = Y(Math.max(b.o, b.c)), bb = Y(Math.min(b.o, b.c));
+    out.push("<line x1='" + x + "' y1='" + Y(b.h) + "' x2='" + x + "' y2='" + Y(b.l) + "' stroke='#111' stroke-width='1.4'/><rect x='" + (x - cw / 2) + "' y='" + bt + "' width='" + cw + "' height='" + Math.max(2, bb - bt) + "' fill='" + (up ? "#fff" : "#111") + "' stroke='#111' stroke-width='1.4'/>");
+  });
+  function tag(k, num, text) {
+    var b = d.candles[k], x = X(k), yy, below = false;
+    yy = Y(b.h) - 11; if (yy < 9) yy = 9;
+    if (num) out.push("<circle cx='" + x + "' cy='" + yy + "' r='7' fill='#2962FF'/><text x='" + x + "' y='" + (yy + 3.5) + "' text-anchor='middle' font-size='10' fill='#fff' font-weight='700'>" + num + "</text>");
+    if (text) out.push("<text x='" + x + "' y='" + (Y(b.l) + 11) + "' text-anchor='middle' font-size='8.5' fill='#333' font-weight='600'>" + text + "</text>");
+  }
+  d.tags.forEach(function (t) { tag(t[0], t[1], t[2]); });
+  d.brackets.forEach(function (g) {
+    var a = X(g[0]) - cw / 2 - 1, b = X(g[1]) + cw / 2 + 1, yy = HI ? Y(Math.max.apply(null, d.candles.slice(g[0], g[1] + 1).map(function (z) { return z.h; }))) - 12 : Y(Math.min.apply(null, d.candles.slice(g[0], g[1] + 1).map(function (z) { return z.l; }))) + 6, mid = (a + b) / 2;
+    out.push("<path d='M" + a + " " + (yy + (HI ? 5 : -5)) + " L" + a + " " + yy + " L" + b + " " + yy + " L" + b + " " + (yy + (HI ? 5 : -5)) + "' fill='none' stroke='#2962FF' stroke-width='1.2'/>");
+    out.push("<circle cx='" + (a + 2) + "' cy='" + (yy + (HI ? -9 : 9)) + "' r='7' fill='#2962FF'/><text x='" + (a + 2) + "' y='" + (yy + (HI ? -5.5 : 12.5)) + "' text-anchor='middle' font-size='10' fill='#fff' font-weight='700'>" + g[2] + "</text>");
+    out.push("<text x='" + (a + 12) + "' y='" + (yy + (HI ? -6 : 13)) + "' font-size='8.5' fill='#2962FF' font-weight='700'>" + g[3] + "</text>");
+  });
+  if (L === 5) {
+    var ty = 126;
+    out.push("<circle cx='12' cy='" + (ty + 4) + "' r='7' fill='#2962FF'/><text x='12' y='" + (ty + 7.5) + "' text-anchor='middle' font-size='10' fill='#fff' font-weight='700'>3</text>");
+    out.push("<text x='24' y='" + (ty + 7) + "' font-size='8.5' fill='#333' font-weight='700'>Timing (New York):</text>");
+    [["4H", "1am, 5am, 9am", 24, 70], ["Daily", "Mon, Tue, Wed", 100, 62], ["Weekly", "weeks 1 to 3", 168, 62]].forEach(function (z) {
+      out.push("<rect x='" + z[2] + "' y='" + (ty + 12) + "' width='" + (z[3] + 6) + "' height='18' rx='4' fill='#e8f1fb' stroke='#2962FF' stroke-width='0.8'/><text x='" + (z[2] + (z[3] + 6) / 2) + "' y='" + (ty + 20) + "' text-anchor='middle' font-size='7.5' fill='#0d47a1' font-weight='700'>" + z[0] + "</text><text x='" + (z[2] + (z[3] + 6) / 2) + "' y='" + (ty + 28) + "' text-anchor='middle' font-size='7.5' fill='#0d47a1'>" + z[1] + "</text>");
+    });
+  }
+  out.push("</svg>");
+  return out.join("") + "<p class='co-sub co-cap'>" + coachSceneCaption(L) + "</p>";
+}
+function coachSceneCaption(L) {
+  var d = coachSceneData(L), HI = d.sweep === "H", edge = HI ? "high" : "low", other = HI ? "low" : "high", dir = HI ? "down" : "up";
+  if (L === 1) return "Example: candle 2 sweeps the " + edge + " and closes back inside, then candle 3 moves " + dir + " toward the CRT " + other + ".";
+  if (L === 2) return "Example: candle 2 sweeps the " + edge + " and closes near the CRT " + other + ", so it moves " + dir + " in the same candle.";
+  if (L === 3) return "Example: " + (d.inside[1] - d.inside[0] + 1) + " candles stay inside candle 1, then candle " + "3 purges the " + edge + " and closes back inside. Price then moves " + dir + " to the CRT " + other + ".";
+  if (L === 4) return "Example: candle 2 is a wide candle that purges the " + edge + " and closes back inside. Then " + (d.candles.length - 2) + " candles deliver " + dir + " toward the CRT " + other + ".";
+  return "Example: the " + edge + " of candle 1 sits at an old " + edge + ", a key level. Candle 2 sweeps it and closes back inside. Wait for candle 2 to close, then trade candle 3 " + dir + ".";
+}
 function coachLoad() {
   var d = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: true, introSeen: false, level: 1, lvlHist: [], missRun: 0 }, o = null;
   try { o = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); } catch (e) { o = null; }
@@ -2362,6 +2429,7 @@ function coachNudge(layout) {
   c.squeeze = 0;
   if (c.autoFolded) { c.autoFolded = false; c.folded = false; coachRender(); }
   span = hl && (hl.pair || hl.zone);
+  if (hl && span && hl.notes) hl.notes.forEach(function (nt) { span = [Math.min(span[0], nt[0]), Math.max(span[1], nt[0])]; });
   if (!span || !el || el.hidden) return;
   box = coachBoxRect(); if (!box || !box.width) return;
   vis = layout.vis;
@@ -2374,6 +2442,7 @@ function coachNudge(layout) {
     }
   }
   if (!isFinite(x0)) return;
+  yT = Math.max(0, yT - 22); if (hl.notes) yB += 14;
   r = el.getBoundingClientRect(); w = r.width; h = r.height; bw = box.width; bh = box.height;
   function hit(px, py) { return px < x1 + 10 && px + w > x0 - 10 && py < yB + 10 && py + h > yT - 10; }
   if (!hit(r.left - box.left, r.top - box.top)) return;
@@ -2637,7 +2706,7 @@ function coachMakeTypeQ(level) {
     answer: x.yes ? "yes" : "no",
     prompt: level === 3 ? "Candle 1 is marked. Is this an inside-bar CRT (Type 3)?" : "Candles 1 and 2 are marked" + (level === 1 ? ", with candle 3 after them" : "") + ". Is this a " + T.name + " (Type " + level + ")?",
     options: [{ v: "yes", label: "Yes" }, { v: "no", label: "No" }],
-    hl: level === 3 ? { zone: [s[x.i].t, s[x.k].t], pair: [s[x.i].t, s[x.k].t], labels: true } : { pair: [s[x.i].t, s[Math.min(end, x.i + 2)].t], labels: true } };
+    hl: level === 3 ? { zone: [s[x.i].t, s[x.k].t], pair: [s[x.i].t, s[x.k].t], labels: true, marks: coachMarks([x.i]) } : { pair: [s[x.i].t, s[x.i + 1].t], labels: true, marks: coachMarks([x.i, x.i + 1]) } };
 }
 
 /* ---------- Question kinds (variety) ---------- */
@@ -2715,6 +2784,7 @@ function coachGenTarget(level) {
   return coachMk("target", level, c.i, { swept: c.swept, answer: "ok", options: o,
     prompt: "Candle 2 swept the " + coachEdge(c.swept) + " and closed back inside. Where is the target, and where is the setup wrong?",
     exp: "The target is the other end of candle 1's range: the " + tgt + " (" + coachPx(H ? r.l : r.h) + "). The setup is wrong if price closes " + inv + " (" + coachPx(H ? n.h : n.l) + "), because the sweep then turned into a breakout.",
+    reveal: { levels: [{ p: H ? r.l : r.h, label: "Target: " + tgt, color: "#089981", from: r.t }, { p: H ? n.h : n.l, label: "Wrong if close " + (H ? "above" : "below"), color: "#F23645", from: n.t }] },
     hl: coachHl12(c.i) });
 }
 function coachGenEnter(level) {
@@ -2723,7 +2793,7 @@ function coachGenEnter(level) {
   if (!c) { scn = "in"; c = coachFresh(coachRealList()); }
   if (!c) return null;
   edge = coachEdge(c.swept);
-  if (scn === "open") { ans = "wait"; prompt = "Picture candle 2 while it is still forming: it has pushed past candle 1's " + edge + " but has not closed. Is it time to enter?"; exp = "Not yet. Romeo's rule: don't trade candle 2 while it forms. Wait for it to close, because only a close back inside confirms the sweep."; }
+  if (scn === "open") { ans = "wait"; prompt = "Rewind to just before candle 2 (marked 2) closed: it has pushed past candle 1's " + edge + " but has not closed yet. Is it time to enter?"; exp = "Not yet. Romeo's rule: don't trade candle 2 while it forms. Wait for it to close, because only a close back inside confirms the sweep."; }
   else if (scn === "in") { ans = "c3"; prompt = "Candle 2 swept candle 1's " + edge + " and has now closed back inside the range. What is the plan?"; exp = "Candle 2 closed back inside, so the sweep is confirmed. Now look to trade candle 3, toward the " + coachOther(c.swept) + " end of the range."; }
   else { ans = "none"; prompt = "Candle 2 pushed past candle 1's " + edge + " and has now closed outside the range. What is the plan?"; exp = "No trade. A close outside the range means the sweep failed: price broke out instead of coming back, so there is no CRT."; }
   return coachMk("enter", level, c.i, { swept: c.swept, scn: scn, answer: ans, prompt: prompt, exp: exp,
@@ -2781,8 +2851,10 @@ function coachGenKey(level) {
   b = list.filter(function (x) { return coachKeyLevel(s, x.i, x.swept) === null; });
   c = coachFresh(want ? a : b) || coachFresh(want ? b : a);
   if (!c) return null;
-  kl = coachKeyLevel(s, c.i, c.swept) !== null;
-  return coachMk("key", level, c.i, { swept: c.swept, answer: kl ? "keyed" : "nokey",
+  var kj = coachKeyLevel(s, c.i, c.swept), kb = kj !== null ? s[kj] : null;
+  kl = kj !== null;
+  return coachMk("key", level, c.i, { swept: c.swept, answer: kl ? "keyed" : "nokey", focusFrom: kb ? kb.t : null,
+    reveal: kb ? { levels: [{ p: c.swept === "H" ? kb.h : kb.l, label: "Old " + coachEdge(c.swept), color: "#e69500", from: kb.t }], notes: [[kb.t, "Old " + coachEdge(c.swept), c.swept === "H" ? "above" : "below"]] } : { levels: [] },
     prompt: "Look at what candle 2 swept on the " + coachEdge(c.swept) + " side. Is there an old high or low there, or is this a CRT with no key level?",
     options: [{ v: "keyed", label: "It sits at an older high or low: a key level" }, { v: "nokey", label: "No older level: a CRT with no key level" }, { v: "none", label: "Candle 2 swept nothing" }],
     exp: kl ? "There is an older swing " + coachEdge(c.swept) + " at that price, so the sweep is at a key level. This is the kind of CRT Romeo prefers." : "No older swing " + coachEdge(c.swept) + " sits at that price. Romeo calls trading a CRT with no key level a beginner mistake.",
@@ -2796,13 +2868,14 @@ function coachGenClock(level) {
     if (S.tf === "4H") { ans = [1, 5, 9].indexOf(ny.h) >= 0 ? "yes" : "no"; prompt = "Candle 2 opened at " + ny.h + ":00 New York time. Is that one of the key 4-hour candles?"; exp = ans === "yes" ? "Yes: the 1am, 5am and 9am 4-hour candles are the key times, and this one opened at " + ny.h + ":00." : "No. The key 4-hour candles are 1am, 5am and 9am New York time, and this one opened at " + ny.h + ":00."; }
     else { ans = ["Mon", "Tue", "Wed"].indexOf(ny.wd) >= 0 ? "yes" : "no"; prompt = "Candle 2 is the " + ny.wd + " daily candle. Is that one of the key days?"; exp = ans === "yes" ? "Yes: Monday to Wednesday are the key days for a daily CRT." : "No. Daily CRTs work best from Monday to Wednesday, and this was a " + ny.wd + "."; }
     o = [{ v: "yes", label: "Yes, a key time" }, { v: "no", label: "No, not a key time" }];
-    return coachMk("clock", level, c.i, { swept: c.swept, answer: ans, options: o, prompt: prompt, exp: exp, clk: kind, wd: ny.wd, hr: ny.h, hl: coachHl12(c.i) });
+    return coachMk("clock", level, c.i, { swept: c.swept, answer: ans, options: o, prompt: prompt, exp: exp, clk: kind, wd: ny.wd, hr: ny.h,
+      hl: (function () { var h2 = coachHl12(c.i); h2.notes = [[s[c.i + 1].t, S.tf === "4H" ? (ny.h < 10 ? "0" : "") + ny.h + ":00 New York" : ny.wd + " (New York)", "below"]]; return h2; })() });
   }
   mode = Math.floor(Math.random() * 3);
   if (mode === 0) { prompt = "Romeo checks timing on the daily chart. Which days does he like for the CRT?"; ans = "mw"; o = [{ v: "mw", label: "Monday to Wednesday" }, { v: "tf", label: "Thursday and Friday" }, { v: "we", label: "Weekends only" }]; exp = "On the daily chart the key days are Monday, Tuesday and Wednesday."; }
   else if (mode === 1) { prompt = "On the weekly chart, which weeks of the month are the key ones for a CRT?"; ans = "w13"; o = [{ v: "w13", label: "Weeks 1 to 3" }, { v: "w4", label: "Week 4 only" }, { v: "all", label: "Timing doesn't matter on weekly" }]; exp = "On the weekly chart the key weeks are weeks 1, 2 and 3 of the month."; }
   else { prompt = "On the 4-hour chart, which candles (New York time) are the key ones?"; ans = "159"; o = [{ v: "159", label: "The 1am, 5am and 9am candles" }, { v: "noon", label: "The 12pm, 4pm and 8pm candles" }, { v: "37", label: "The 3am, 7am and 11am candles" }]; exp = "The key 4-hour candles are the 1am, 5am and 9am candles in New York time."; }
-  return coachMk("clock", level, c.i, { swept: c.swept, answer: ans, options: o, prompt: prompt, exp: exp, clk: "static" + mode, hl: coachHl12(c.i) });
+  return coachMk("clock", level, c.i, { swept: c.swept, answer: ans, options: o, prompt: prompt, exp: exp, clk: "static" + mode, hl: null });
 }
 var COACH_WHY_LABEL = { real: "Nothing wrong: it is a valid CRT", inside: "Candle 2 closed outside the range", depth: "Candle 2 closed too near the edge", poke: "The sweep was too small", both: "Candle 2 swept both sides", swing: "Candle 1's edge is not a swing", range: "Candle 1 is not a big candle" };
 function coachGenWhy(level) {
@@ -2873,7 +2946,8 @@ function coachGenMulti(level) {
   if (!c) return null;
   i = c.i; w0 = Math.max(0, i - 4 - Math.floor(Math.random() * 3)); w1 = Math.min(coachLastUsable(s), i + 5 + Math.floor(Math.random() * 3));
   return coachMk("multi", level, i, { type: "pick", single: false, swept: c.swept, step: 0, picks: [], answerT: s[i].t, answer: s[i].t, last: s[w1].t, w0: s[w0].t, w1: s[w1].t,
-    prompt: "Find the CRT candle in the shaded window and tap it on the chart with the CRT tool. Then read the target and the invalidation.", ringLabel: "CRT candle", options: [], hl: { zone: [s[w0].t, s[w1].t] } });
+    prompt: "Find the CRT candle in the shaded window and tap it on the chart with the CRT tool. Then read the target and the invalidation.", ringLabel: "CRT candle", options: [], hl: { zone: [s[w0].t, s[w1].t] },
+    reveal: { levels: [{ p: c.swept === "H" ? s[i].l : s[i].h, label: "Target", color: "#089981", from: s[i].t }, { p: c.swept === "H" ? s[i + 1].h : s[i + 1].l, label: "Wrong if close " + (c.swept === "H" ? "above" : "below"), color: "#F23645", from: s[i + 1].t }] } });
 }
 function coachGenSpot(level) {
   var q;
@@ -2964,6 +3038,7 @@ function coachMakeQ(level) {
 }
 function coachFocusQ(q) {
   var s = S.series, a = q.t, b = q.last || q.st, z = q.hl && q.hl.zone, pr = q.hl && q.hl.pair, ia, ib;
+  if (q.focusFrom && q.focusFrom < a) a = q.focusFrom;
   if (z) { if (z[0] < a) a = z[0]; if (z[1] > b) b = z[1]; }
   if (pr) { if (pr[0] < a) a = pr[0]; if (pr[1] > b) b = pr[1]; }
   ia = coachIndexOf(s, a); ib = coachIndexOf(s, b);
@@ -3000,6 +3075,7 @@ function coachExplain(q, ok, given) {
 function coachFinishQ(ok, explain) {
   var c = S.coach, q = c.lq, change;
   q.done = true; q.ok = ok;
+  if (q.reveal) { var mh = {}, mk2; for (mk2 in (c.hl || q.hl || {})) mh[mk2] = (c.hl || q.hl)[mk2]; for (mk2 in q.reveal) mh[mk2] = (mk2 === "levels" || mk2 === "notes") ? (mh[mk2] || []).concat(q.reveal[mk2]) : q.reveal[mk2]; c.hl = mh; c.needNudge = true; }
   if (c.round && c.round.kind === "quiz") c.round.answered = q.given === "yes";
   c.q.n++; if (ok) c.q.correct++;
   c.prefs.quizAsked++; if (ok) c.prefs.quizCorrect++;
@@ -3051,7 +3127,7 @@ function coachLvlStep(v) {
   q.t2 = v; q.t2ok = v === (q.swept === "H" ? "above" : "below");
   ok = !!q.pickOk && q.t1ok && q.t2ok;
   q.pickWhy = (q.pickOk ? "You found the CRT candle. " : "The CRT candle was the ringed one. ") +
-    (q.swept === "H" ? "Target: the CRT low. Invalidation: a close above the sweep candle's high (" + (n ? n.h.toFixed(5) : "") + ")." : "Target: the CRT high. Invalidation: a close below the sweep candle's low (" + (n ? n.l.toFixed(5) : "") + ").") +
+    (q.swept === "H" ? "Target: the CRT low. Invalidation: a close above the sweep candle's high (" + (n ? coachPx(n.h) : "") + ")." : "Target: the CRT high. Invalidation: a close below the sweep candle's low (" + (n ? coachPx(n.l) : "") + ").") +
     (q.t2ok ? "" : " Your invalidation answer was not right.");
   coachFinishQ(ok, (ok ? "Correct! " : "Not this time. ") + q.pickWhy);
 }
@@ -3185,11 +3261,13 @@ function coachOverlay(ctx, layout) {
       ctx.strokeRect(pa - slot / 2, layout.padT + 0.5, pb - pa + slot, layout.plotH - 1); ctx.setLineDash([]);
       if (hl.labels) {
         ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        var dx = (pb - pa) < 22 ? 9 : 0, mk = [[pa - dx, "1"], [pb + dx, "2"]];
-        if (hl.marks) { mk = []; hl.marks.forEach(function (m) { var mx = xOf(m[0]); if (mx !== null) mk.push([mx, m[1]]); }); }
+        var cand = function (t) { var k; for (k = 0; k < vis.length; k++) if (vis[k].t === t) return vis[k]; return null; }, mk = [], mt = hl.marks ? hl.marks : [[hl.pair[0], "1"], [hl.pair[1], "2"]];
+        mt.forEach(function (m) { var mx = xOf(m[0]), bar = cand(m[0]); if (mx !== null && bar) mk.push([mx, m[1], Math.max(layout.padT + 10, yOfPrice(layout, bar.h) - 12)]); });
+        mk.sort(function (a, b) { return a[0] - b[0]; });
+        for (var pass = 0; pass < 4; pass++) for (var q2 = 1; q2 < mk.length; q2++) { var gp = 17 - (mk[q2][0] - mk[q2 - 1][0]); if (gp > 0) { mk[q2][0] += gp / 2; mk[q2 - 1][0] -= gp / 2; } }
         mk.forEach(function (p) {
-          ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(p[0], layout.padT + 12, 8, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.fillText(p[1], p[0], layout.padT + 12.5);
+          ctx.fillStyle = "#2962FF"; ctx.beginPath(); ctx.arc(p[0], p[2], 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.fillText(p[1], p[0], p[2] + 0.5);
         });
       }
     }
@@ -3201,6 +3279,31 @@ function coachOverlay(ctx, layout) {
       ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillStyle = "#089981";
       ctx.fillText(hl.ringLabel || "CRT candle", Math.min(Math.max(ra, layout.padL + 36), r0 - 36), layout.plotH + layout.padT - 4);
     }
+  }
+  if (hl.levels) {
+    hl.levels.forEach(function (lv) {
+      var ly = yOfPrice(layout, lv.p), lx = lv.from ? xOf(lv.from) : null, txt = lv.label + " " + formatPrice(SPECS[S.pair], lv.p);
+      if (lx === null) lx = layout.padL;
+      ctx.strokeStyle = lv.color; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(r0, ly); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+      var tw = ctx.measureText(txt).width + 8, ty = ly - 2 < layout.padT + 14 ? ly + 15 : ly - 2;
+      ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fillRect(r0 - 4 - tw, ty - 13, tw, 15);
+      ctx.fillStyle = lv.color; ctx.fillText(txt, r0 - 8, ty);
+    });
+  }
+  if (hl.notes) {
+    hl.notes.forEach(function (nt) {
+      var nx = xOf(nt[0]), bar = null, k2, ny, tw, bx;
+      for (k2 = 0; k2 < vis.length; k2++) if (vis[k2].t === nt[0]) bar = vis[k2];
+      if (nx === null || !bar) return;
+      ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      tw = ctx.measureText(nt[1]).width + 10;
+      ny = nt[2] === "above" ? yOfPrice(layout, bar.h) - 34 : yOfPrice(layout, bar.l) + 14;
+      ny = Math.max(layout.padT + 10, Math.min(layout.padT + layout.plotH - 10, ny));
+      bx = Math.max(layout.padL + 2, Math.min(r0 - tw - 2, nx - tw / 2));
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.rect(bx, ny - 9, tw, 18); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#0d47a1"; ctx.fillText(nt[1], bx + tw / 2, ny + 0.5);
+    });
   }
   ctx.restore();
 }
@@ -3221,7 +3324,7 @@ function coachRender() {
   if (!c.folded) {
     r = c.round;
     if (c.step === "intro") {
-      body += COACH_SVG +
+      body += coachSceneSvg(coachLevel()) +
 (function () {
           var L = coachLevel(), T = COACH_TYPES[L], nav = "";
           nav = "<div class='co-types'>" + [1, 2, 3, 4, 5].map(function (k) { return "<button type='button' data-coach='lvl-" + k + "' class='co-type" + (k === L ? " on" : "") + "' title='" + COACH_LEVELS[k].name + "'>Type " + k + "</button>"; }).join("") + "</div>";
