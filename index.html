@@ -2429,7 +2429,6 @@ function coachNudge(layout) {
   c.squeeze = 0;
   if (c.autoFolded) { c.autoFolded = false; c.folded = false; coachRender(); }
   span = hl && (hl.pair || hl.zone);
-  if (hl && span && hl.notes) hl.notes.forEach(function (nt) { span = [Math.min(span[0], nt[0]), Math.max(span[1], nt[0])]; });
   if (!span || !el || el.hidden) return;
   box = coachBoxRect(); if (!box || !box.width) return;
   vis = layout.vis;
@@ -2784,7 +2783,7 @@ function coachGenTarget(level) {
   return coachMk("target", level, c.i, { swept: c.swept, answer: "ok", options: o,
     prompt: "Candle 2 swept the " + coachEdge(c.swept) + " and closed back inside. Where is the target, and where is the setup wrong?",
     exp: "The target is the other end of candle 1's range: the " + tgt + " (" + coachPx(H ? r.l : r.h) + "). The setup is wrong if price closes " + inv + " (" + coachPx(H ? n.h : n.l) + "), because the sweep then turned into a breakout.",
-    reveal: { levels: [{ p: H ? r.l : r.h, label: "Target: " + tgt, color: "#089981", from: r.t }, { p: H ? n.h : n.l, label: "Wrong if close " + (H ? "above" : "below"), color: "#F23645", from: n.t }] },
+    reveal: { levels: [{ p: H ? r.l : r.h, label: "Target", color: "#089981", from: r.t }, { p: H ? n.h : n.l, label: "Wrong if close " + (H ? "above" : "below"), color: "#F23645", from: n.t, below: H }] },
     hl: coachHl12(c.i) });
 }
 function coachGenEnter(level) {
@@ -2947,7 +2946,7 @@ function coachGenMulti(level) {
   i = c.i; w0 = Math.max(0, i - 4 - Math.floor(Math.random() * 3)); w1 = Math.min(coachLastUsable(s), i + 5 + Math.floor(Math.random() * 3));
   return coachMk("multi", level, i, { type: "pick", single: false, swept: c.swept, step: 0, picks: [], answerT: s[i].t, answer: s[i].t, last: s[w1].t, w0: s[w0].t, w1: s[w1].t,
     prompt: "Find the CRT candle in the shaded window and tap it on the chart with the CRT tool. Then read the target and the invalidation.", ringLabel: "CRT candle", options: [], hl: { zone: [s[w0].t, s[w1].t] },
-    reveal: { levels: [{ p: c.swept === "H" ? s[i].l : s[i].h, label: "Target", color: "#089981", from: s[i].t }, { p: c.swept === "H" ? s[i + 1].h : s[i + 1].l, label: "Wrong if close " + (c.swept === "H" ? "above" : "below"), color: "#F23645", from: s[i + 1].t }] } });
+    reveal: { levels: [{ p: c.swept === "H" ? s[i].l : s[i].h, label: "Target", color: "#089981", from: s[i].t }, { p: c.swept === "H" ? s[i + 1].h : s[i + 1].l, label: "Wrong if close " + (c.swept === "H" ? "above" : "below"), color: "#F23645", from: s[i + 1].t, below: c.swept === "H" }] } });
 }
 function coachGenSpot(level) {
   var q;
@@ -3286,7 +3285,7 @@ function coachOverlay(ctx, layout) {
       if (lx === null) lx = layout.padL;
       ctx.strokeStyle = lv.color; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(r0, ly); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-      var tw = ctx.measureText(txt).width + 8, ty = ly - 2 < layout.padT + 14 ? ly + 15 : ly - 2;
+      var tw = ctx.measureText(txt).width + 8, ty = (lv.below || ly - 2 < layout.padT + 14) ? ly + 15 : ly - 2;
       ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.fillRect(r0 - 4 - tw, ty - 13, tw, 15);
       ctx.fillStyle = lv.color; ctx.fillText(txt, r0 - 8, ty);
     });
