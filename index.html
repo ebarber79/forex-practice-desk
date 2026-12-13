@@ -4579,7 +4579,10 @@ function openDrawSettings(id) { openFibPanel(id); }
    separate replay account. The live account, open trades, journal and drawings are stashed and restored on exit. */
 var RP_SPEEDS = { "0.5x": 0.5, "1x": 1, "2x": 2, "5x": 5, "10x": 10, "30x": 30 };
 var RP_SPEED_LIST = ["0.5x", "1x", "2x", "5x", "10x", "30x"];
-var RP_MIN_IDX = 120, RP_JUMP = 10;
+var RP_MIN_IDX = 15840, RP_JUMP = 10;
+/* The oldest replay start. Only the last few weeks of 1m history exist, and every timeframe is built from it, so a start any earlier
+   would leave 4H, 1H and 15m with a handful of candles behind the cursor while 1D still shows years. 15840 minutes is 66 four-hour candles, a full default screen. */
+function rpMinIdx(M) { return Math.min(RP_MIN_IDX, Math.max(120, (M || rpMinutes()).length - 1200)); }
 var rpMsgTimer = 0, rpMsgText = "";
 
 function rpLiveEngine() { return S && S.replay ? S.replay.liveEngine : (S ? S.engine : null); }
@@ -4739,7 +4742,7 @@ function rpRefresh(big) {
 }
 function rpFloor() {
   var rp = S.replay;
-  return Math.max(RP_MIN_IDX, rp.events ? rp.eventIdx : -1);
+  return Math.max(rpMinIdx(), rp.events ? rp.eventIdx : -1);
 }
 function replayForward(n) {
   var rp = S.replay, M, tf, target, i;
@@ -4768,7 +4771,7 @@ function replayBack(n) {
   }
   rpSetPlaying(false);
   rpSetCursor(target);
-  if (blocked) rpSay("Stopped at your replay trade. Going back further would change its result.");
+  if (blocked) rpSay(rp.events && rp.eventIdx >= rpMinIdx() ? "Stopped at your replay trade. Going back further would change its result." : "That's the earliest replay bar.");
   rpRefresh(n > 1);
   return true;
 }
@@ -4855,13 +4858,13 @@ function replayPickAt(t) {
   if (!isFinite(t) || !M.length) return false;
   if (!rp && t >= M[M.length - 1].t) { rpSay("Click a candle to the left of the latest one."); return false; }
   idx = rpIdxForClick(tf, t, M);
-  if (idx < RP_MIN_IDX) { idx = RP_MIN_IDX; early = true; }
-  if (M.length < RP_MIN_IDX + 12) { rpSay("Not enough history yet to start a replay."); return false; }
+  if (idx < rpMinIdx(M)) { idx = rpMinIdx(M); early = true; }
+  if (M.length < rpMinIdx(M) + 12) { rpSay("Not enough history yet to start a replay."); return false; }
   if (!rp) {
     idx = Math.min(idx, M.length - 2);
     S.replayPick = false;
     replayBegin(idx);
-    rpSay(early ? "Replay data starts here (the oldest minute bars kept)." : "");
+    rpSay(early ? "Earliest replay start: the minute history behind it is what 4H, 1H and 15m candles are built from, so it keeps enough for every timeframe." : "");
     return true;
   }
   idx = Math.min(idx, rp.idx);
@@ -4870,7 +4873,7 @@ function replayPickAt(t) {
   rpSetPlaying(false);
   if (idx !== rp.idx) rpSetCursor(idx);
   rpRefresh(true); renderToolbar();
-  if (early) rpSay("Replay data starts here (the oldest minute bars kept).");
+  if (early) rpSay("Earliest replay start: the minute history behind it is what 4H, 1H and 15m candles are built from, so it keeps enough for every timeframe.");
   return true;
 }
 function replayStartPick() {
