@@ -2781,7 +2781,8 @@ function drawChart() {
   var sma = smaAll.slice(skip), ema = emaAll.slice(skip), rsiVals = rsiAll.slice(skip);
   if (S.showSma) for (i = 0; i < sma.length; i++) if (sma[i] !== null) { if (sma[i] < minP) minP = sma[i]; if (sma[i] > maxP) maxP = sma[i]; }
   if (S.showEma) for (i = 0; i < ema.length; i++) if (ema[i] !== null) { if (ema[i] < minP) minP = ema[i]; if (ema[i] > maxP) maxP = ema[i]; }
-  applyAutoScale(minP, maxP, !!S.forceFit);
+  /* Replay refits the price scale to exactly the bars on screen every time, like TradingView, so the same cursor and timeframe always looks identical whichever way you got there. */
+  applyAutoScale(minP, maxP, !!S.forceFit || !!S.replay);
   S.forceFit = false;
   if (S.priceScale.auto) { minP = S.autoRange.minP; maxP = S.autoRange.maxP; }
   else if (S.priceScale.maxP > S.priceScale.minP) { minP = S.priceScale.minP; maxP = S.priceScale.maxP; }
@@ -4783,17 +4784,35 @@ function rpSetPlaying(on) {
   if (b) b.textContent = rp.playing ? "Pause" : "Play";
 }
 function replayTogglePlay() { var rp = S.replay; if (rp) rpSetPlaying(!rp.playing); }
+/* Play builds each candle up in quarters (about four updates per bar) instead of dropping in whole candles.
+   Every update is just the stored 1m history up to the cursor, so the forming candle grows exactly into the finished one. */
+function rpSubMinutes(tf) {
+  if (tf === "1D") return 360;
+  if (tf === "1W") return 1440;
+  if (tf === "1M") return 7200;
+  return Math.max(1, Math.ceil((TF_MS[tf] || 60000) / 60000 / 4));
+}
+function rpSubParts(tf) {
+  if (tf === "1D") return 4;
+  if (tf === "1W") return 5;
+  if (tf === "1M") return 4;
+  return Math.max(1, Math.ceil((TF_MS[tf] || 60000) / 60000 / rpSubMinutes(tf)));
+}
+function rpPlayTarget(tf, idx, M) {
+  var end = rpForwardTarget(tf, idx, M), sub = rpSubMinutes(tf);
+  return Math.min(end, idx + sub);
+}
 function rpTick(now) {
   var rp = S.replay, step, n = 0;
   if (!rp.playing || S.replayPick) { rp.last = now; return; }
   if (typeof document !== "undefined" && document.hidden) { rp.last = now; rp.acc = 0; return; }
   if (!rp.last) rp.last = now;
   rp.acc += now - rp.last; rp.last = now;
-  step = 1000 / (RP_SPEEDS[rp.speed] || 1);
+  step = 1000 / (RP_SPEEDS[rp.speed] || 1) / rpSubParts(rpTf());
   while (rp.acc >= step && n < 4) {
     rp.acc -= step; n++;
     if (rp.idx >= rpMinutes().length - 1) { rpSetPlaying(false); break; }
-    rpAdvance(rpForwardTarget(rpTf(), rp.idx, rpMinutes()));
+    rpAdvance(rpPlayTarget(rpTf(), rp.idx, rpMinutes()));
     if (rp.idx >= rpMinutes().length - 1) { rp.atEnd = true; rpSetPlaying(false); rpSay("Reached the latest bar. Press Live to return to the live feed."); break; }
   }
   if (n) {
