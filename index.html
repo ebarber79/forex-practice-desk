@@ -532,6 +532,7 @@
   #coach-panel button.pri { background: #0d47a1; color: #fff; border-color: #0d47a1; }
   #coach-panel button.on { background: #e8f1fb; border-color: #0d47a1; color: #0d47a1; }
   #coach-panel button.co-link { border: none; background: none; text-decoration: underline; color: #555; min-height: 22px; padding: 0 2px; font-size: 11px; }
+  #coach-panel .co-svg { max-height: 70px; }
   #coach-panel .co-body { padding: 6px 9px 4px; }
   #coach-panel .co-list { margin: 4px 0 6px; padding-left: 18px; }
   #coach-panel .co-list li { margin: 3px 0; }
@@ -2294,7 +2295,7 @@ var COACH_WHY = {
   depth: "Candle 2 poked past the edge but closed too close to it. It must close clearly back inside (at least 10% of the range from the swept edge).",
   swing: "Candle 1's swept edge is not a swing point: one of the 2 candles before it went as far. The CRT candle should stand out at that edge."
 };
-var COACH_SVG = "<svg viewBox='0 0 260 118' width='100%' role='img' aria-label='Diagram: candle 1 is the CRT candle, candle 2 sweeps its high and closes back inside'>" +
+var COACH_SVG = "<svg class='co-svg' viewBox='0 0 260 118' width='100%' role='img' aria-label='Diagram: candle 1 is the CRT candle, candle 2 sweeps its high and closes back inside'>" +
   "<line x1='20' y1='22' x2='238' y2='22' stroke='#089981' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='18' text-anchor='end' font-size='10' fill='#089981' font-weight='700'>CRT high</text>" +
   "<line x1='20' y1='100' x2='238' y2='100' stroke='#F23645' stroke-width='1.5' stroke-dasharray='5 3'/><text x='240' y='113' text-anchor='end' font-size='10' fill='#F23645' font-weight='700'>CRT low</text>" +
   "<line x1='70' y1='22' x2='70' y2='100' stroke='#111' stroke-width='1.5'/><rect x='60' y='38' width='20' height='46' fill='#fff' stroke='#111' stroke-width='1.5'/>" +
@@ -2502,7 +2503,7 @@ var COACH_TYPES = {
     card: ["Candle 1 sets the range.", "Candle 2 purges one side of that range.", "Then several candles, not just one, deliver toward the other end of the range."],
     tip: "The move can take a few candles, so don't expect it all at once." },
   5: { name: "CRT at a key level, with timing", short: "Key level",
-    card: ["Look for the CRT at a key level, such as an old high or an old low. Trading a CRT with no key level is a beginner mistake.", "Wait for candle 2 to close. Don't trade candle 2 while it is still forming. Trade candle 3.", "Check the bigger picture and the time: on the weekly chart, weeks 1 to 3; on the daily chart, Monday to Wednesday; on the 4-hour chart, the 1am, 5am and 9am candles (New York time)."],
+    card: ["Look for the CRT at a key level, such as an old high or an old low. Trading a CRT with no key level is a beginner mistake.", "Wait for candle 2 to close. Don't trade candle 2 while it is still forming. Trade candle 3.", "Check timing: weekly weeks 1 to 3, daily Monday to Wednesday, 4-hour 1am, 5am and 9am candles (New York time)."],
     tip: "A clean CRT in the middle of nowhere is weaker than one sitting on an old high or low." }
 };
 function coachAvgRange(s, i) { var a = 0, n = 0, j; for (j = Math.max(0, i - 14); j < i; j++) { a += s[j].h - s[j].l; n++; } return n >= 3 ? a / n : 0; }
@@ -2959,14 +2960,11 @@ function coachRender() {
     r = c.round;
     if (c.step === "intro") {
       body += COACH_SVG +
-        "<ol class='co-list'><li><b>The CRT candle</b> is a candle with a bigger-than-usual range. Its high and low are the <b>CRT range</b>.</li>" +
-        "<li>The <b>next candle sweeps</b> one side: it pokes past the CRT high (or low)...</li>" +
-        "<li>...and then <b>closes back inside</b> the range. That is a CRT. Mark the CRT candle's high and low with the CRT tool.</li></ol>" +
-        (function () {
+(function () {
           var L = coachLevel(), T = COACH_TYPES[L], nav = "";
           nav = "<div class='co-types'>" + [1, 2, 3, 4, 5].map(function (k) { return "<button type='button' data-coach='lvl-" + k + "' class='co-type" + (k === L ? " on" : "") + "' title='" + COACH_LEVELS[k].name + "'>Type " + k + "</button>"; }).join("") + "</div>";
           return nav + "<p class='co-typename'><b>" + COACH_LEVELS[L].name + "</b></p><ol class='co-list co-card'>" + T.card.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol><p class='co-sub'>" + T.tip + "</p>" +
-            "<p class='co-credit'>CRT types as taught by Romeo (<a href='https://www.youtube.com/@romeotpt' target='_blank' rel='noopener noreferrer'>@romeotpt on YouTube</a>), the author of CRT and turtle soup. Explained here in our own words.</p>";
+            "<p class='co-credit'>CRT types as taught by Romeo (<a href='https://www.youtube.com/@romeotpt' target='_blank' rel='noopener noreferrer'>@romeotpt on YouTube</a>), the author of CRT and turtle soup. In our own words.</p>";
         })() +
         "<div class='co-btns'>" + b("start", "Start practice", "pri") + b("tab-quiz", "Quiz me") + "</div>";
     } else if (c.step === "find") {
