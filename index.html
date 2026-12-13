@@ -537,6 +537,18 @@
   #coach-panel .co-list li { margin: 3px 0; }
   #coach-panel .co-msg { margin: 4px 0 6px; }
   #coach-panel .co-sub { margin: 2px 0; color: #666; font-size: 11.5px; }
+  #coach-panel .co-level { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 0 4px; }
+  #coach-panel .co-badge { font-size: 11.5px; font-weight: 700; color: #2962ff; background: #eef3ff; border-radius: 10px; padding: 1px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #coach-panel .co-dots { display: inline-flex; gap: 3px; flex: none; }
+  #coach-panel .co-dots i { width: 8px; height: 8px; border-radius: 50%; background: #ddd; display: inline-block; }
+  #coach-panel .co-dots i.ok { background: #089981; }
+  #coach-panel .co-dots i.bad { background: #f23645; }
+  #coach-panel .co-types { display: flex; gap: 4px; margin: 2px 0 4px; flex-wrap: wrap; }
+  #coach-panel .co-types .co-type { font-size: 11px; padding: 2px 7px; border-radius: 10px; min-height: 26px; }
+  #coach-panel .co-types .co-type.on { background: #2962ff; color: #fff; border-color: #2962ff; }
+  #coach-panel .co-typename { margin: 2px 0; font-size: 12.5px; }
+  #coach-panel .co-credit { margin: 4px 0 2px; font-size: 11px; color: #666; }
+  #coach-panel .co-credit a { color: #2962ff; }
   #coach-panel .co-btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
   #coach-panel .co-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 9px 7px; border-top: 1px solid #ececec; font-size: 11px; color: #555; }
   #coach-panel .co-keep { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
@@ -814,7 +826,7 @@
       <section class="fold" id="account-sec">
         <h2><button type="button" class="fold-btn" data-fold="account-sec" aria-expanded="true">Account</button></h2>
         <div class="fold-body">
-        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
+        <p>Starting simulated balance is used when you reset the account. Equity is balance plus floating P&amp;amp;L. A margin-call warning appears if equity falls to used margin; positions are stopped out at half of used margin.</p>
         <div class="metrics" id="metrics"></div>
         <div class="callout warn" id="margin-call"><strong>Margin call.</strong> Simulated equity is at or below used margin. Reduce or close positions, or a stop-out will close them if equity reaches half of used margin.</div>
         <p id="notice"></p>
@@ -841,10 +853,10 @@
         <div style="overflow:auto"><table id="history-table"></table></div>
       </section>
       <section class="help fold" id="help-sec">
-        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;L is calculated</button></h2>
+        <h2><button type="button" class="fold-btn" data-fold="help-sec" aria-expanded="true">How P&amp;amp;L is calculated</button></h2>
         <div class="fold-body">
-        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;L uses the exit price, including spread.</p>
-        <div class="eq">P&amp;L in dollars = pips × pip value × lots</div>
+        <p>A standard lot is 100,000 units of the base currency, or 100 troy ounces for XAU/USD. A pip is 0.0001 for most dollar pairs, 0.01 for USD/JPY, and 0.10 for gold. P&amp;amp;L uses the exit price, including spread.</p>
+        <div class="eq">P&amp;amp;L in dollars = pips × pip value × lots</div>
         <div class="eq">pip value on USD-quoted pairs = $10 per standard lot</div>
         <div class="eq">USD/JPY pip value = (0.01 × 100,000) / USD/JPY price</div>
         <p>USD/CAD is converted the same way, with a 0.0001 pip divided by the USD/CAD price. Gold uses a 0.10 pip and 100 ounces, which also comes to $10 per standard lot. These figures are for practice only.</p>
@@ -2246,6 +2258,7 @@ function crtPlaceAt(layout, x) {
   if (!series || !layout.vis || idx < 0 || idx >= layout.vis.length) return false;
   i = layout.visStart + idx; r = series[i];
   if (!r) return false;
+  if (coachLvlPick(i, r)) return true;
   verdict = coachBeforeMark(i, r);
   if (verdict === "wrong") return true;
   S.drawings.forEach(function (d) { if (d.crt && d.pair === S.pair && d.crt.tf === S.tf && d.crt.t === r.t) { have[d.crt.side] = d; if (!first || d.crt.side === "H") first = d; } });
@@ -2266,7 +2279,14 @@ function crtPlaceAt(layout, x) {
 
 /* ---- CRT Coach: a small guided lesson in the chart's tools section ---- */
 var COACH_POS_KEY = "forex-practice-desk-crt-coach-pos-v1";
-var COACH_KEY = "forex-practice-desk-crt-coach-v1", COACH_QUIZ_LEN = 5;
+var COACH_KEY = "forex-practice-desk-crt-coach-v1", COACH_QUIZ_LEN = 5, COACH_MAX_LEVEL = 5;
+var COACH_LEVELS = {
+  1: { name: "Type 1: 3-candle CRT", desc: "Is this a 3-candle CRT?" },
+  2: { name: "Type 2: 2-candle CRT", desc: "Is this a 2-candle CRT?" },
+  3: { name: "Type 3: Inside-bar CRT", desc: "Is this an inside-bar CRT?" },
+  4: { name: "Type 4: Outside-bar CRT", desc: "Is this an outside-bar CRT?" },
+  5: { name: "Type 5: Key level and timing", desc: "Is this CRT at a key level?" }
+};
 var COACH_WHY = {
   range: "Candle 1 is not clearly bigger than the candles before it. A CRT candle needs a bigger-than-usual range (at least 1.1 times the recent average).",
   inside: "Candle 2 closed outside candle 1's range, so it broke out instead of sweeping and coming back in.",
@@ -2284,11 +2304,14 @@ var COACH_SVG = "<svg viewBox='0 0 260 118' width='100%' role='img' aria-label='
   "<path d='M176 14 L176 10 M170 10 L182 10' stroke='none'/><text x='170' y='36' font-size='9.5' fill='#444'>pokes above</text><text x='170' y='47' font-size='9.5' fill='#444'>the high...</text>" +
   "<text x='170' y='62' font-size='9.5' fill='#444'>...and closes</text><text x='170' y='73' font-size='9.5' fill='#444'>back inside</text></svg>";
 function coachLoad() {
-  var d = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: true, introSeen: false }, o = null;
+  var d = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: true, introSeen: false, level: 1, lvlHist: [], missRun: 0 }, o = null;
   try { o = JSON.parse(localStorage.getItem(COACH_KEY) || "null"); } catch (e) { o = null; }
   if (o && typeof o === "object") {
     ["marked", "firstTry", "quizAsked", "quizCorrect", "best"].forEach(function (k) { if (isFinite(Number(o[k])) && Number(o[k]) >= 0) d[k] = Math.floor(Number(o[k])); });
     d.keep = o.keep !== false; d.introSeen = !!o.introSeen;
+    if (isFinite(Number(o.level))) d.level = Math.max(1, Math.min(COACH_MAX_LEVEL, Math.floor(Number(o.level))));
+    if (Array.isArray(o.lvlHist)) d.lvlHist = o.lvlHist.filter(function (x) { return x === 0 || x === 1; }).slice(-5);
+    if (isFinite(Number(o.missRun))) d.missRun = Math.max(0, Math.floor(Number(o.missRun)));
   }
   return d;
 }
@@ -2453,12 +2476,322 @@ function coachNewFind() {
   if (!cand) { c.round = null; c.hl = null; c.msg = "No clear CRT setup in the loaded candles yet. Try another timeframe, or come back after more candles have formed."; coachRender(); return; }
   i = cand.i;
   c.round = coachRound("find", cand);
-  c.hl = { zone: [s[Math.max(0, i - 4)].t, s[Math.min(i + 3, s.length - 2)].t] };
-  c.msg = "A CRT setup has formed inside the shaded zone. Click the CRT candle with the CRT tool.";
-  coachFocus(Math.max(0, i - 4), Math.min(i + 3, s.length - 2));
+  var lv = coachLevel(), back = lv >= 5 ? 12 : lv >= 3 ? 8 : 4, fwd = lv >= 5 ? 10 : lv >= 3 ? 6 : 3;
+  c.practiceLevel = lv;
+  if (lv >= 4) c.hl = null;
+  else c.hl = { zone: [s[Math.max(0, i - back)].t, s[Math.min(i + fwd, s.length - 2)].t] };
+  c.msg = lv >= 4 ? "Level " + lv + ": find the CRT candle on the chart and click it with the CRT tool. No shaded zone this time." : "A CRT setup has formed inside the shaded zone. Click the CRT candle with the CRT tool.";
+  coachFocus(Math.max(0, i - back), Math.min(i + fwd, s.length - 2));
   c.needNudge = true; c.keepOpen = false;
   if (S.tool !== "crt") setTool("crt");
   coachRender(); scheduleDraw();
+}
+
+/* ---------- Romeo's CRT types (levels 1-5) ---------- */
+var COACH_TYPES = {
+  1: { name: "3-candle CRT", short: "3-candle",
+    card: ["Candle 1 sets the range. Call this the build-up.", "Candle 2 sweeps one side of candle 1 and closes back inside. This is the stop hunt, also called a turtle soup.", "Candle 3 then moves toward the other end of candle 1's range. That move is the delivery."],
+    tip: "Wait for candle 2 to close before you decide. The move you look for comes on candle 3." },
+  2: { name: "2-candle CRT", short: "2-candle",
+    card: ["Candle 1 sets the range.", "Candle 2 sweeps one side and then delivers toward the other end in that same candle, so the sweep and the move happen together.", "This often happens on news, when one candle moves fast both ways."],
+    tip: "Because candle 2 does both jobs, the entry comes sooner than in the 3-candle type. Still wait for candle 2 to close." },
+  3: { name: "Inside-bar CRT", short: "Inside-bar",
+    card: ["Candle 1 sets the range.", "Several candles then stay inside candle 1's range without breaking either side.", "Later, one side of the range gets purged, and price delivers to the other end."],
+    tip: "Patience is the key here. Let the inside candles play out and wait for the purge. This type is often higher probability." },
+  4: { name: "Outside-bar CRT", short: "Outside-bar",
+    card: ["Candle 1 sets the range.", "Candle 2 purges one side of that range.", "Then several candles, not just one, deliver toward the other end of the range."],
+    tip: "The move can take a few candles, so don't expect it all at once." },
+  5: { name: "CRT at a key level, with timing", short: "Key level",
+    card: ["Look for the CRT at a key level, such as an old high or an old low. Trading a CRT with no key level is a beginner mistake.", "Wait for candle 2 to close. Don't trade candle 2 while it is still forming. Trade candle 3.", "Check the bigger picture and the time: on the weekly chart, weeks 1 to 3; on the daily chart, Monday to Wednesday; on the 4-hour chart, the 1am, 5am and 9am candles (New York time)."],
+    tip: "A clean CRT in the middle of nowhere is weaker than one sitting on an old high or low." }
+};
+function coachAvgRange(s, i) { var a = 0, n = 0, j; for (j = Math.max(0, i - 14); j < i; j++) { a += s[j].h - s[j].l; n++; } return n >= 3 ? a / n : 0; }
+function coachBig(s, i) { var avg = coachAvgRange(s, i); return s[i].h - s[i].l > 0 && (!(avg > 0) || s[i].h - s[i].l >= CRT_RANGE_MULT * avg); }
+/* Last index that may be used: closed candles only, and never past the replay cursor. */
+function coachLastUsable(s) { return s.length - 2; }
+function coachInside(b, r) { return b.h <= r.h && b.l >= r.l; }
+/* Inside-bar CRT: range candle j, then 2..6 candles inside it, then candle k purges one side and closes back inside. */
+function coachInsideBar(s, j, lastK) {
+  var r = s[j], k, m, n, hi, lo, rng = r.h - r.l;
+  if (!(rng > 0) || !coachBig(s, j)) return null;
+  for (k = j + 3; k <= Math.min(j + 7, lastK); k++) {
+    var allIn = true;
+    for (m = j + 1; m < k; m++) if (!coachInside(s[m], r)) { allIn = false; break; }
+    if (!allIn) break;
+    n = s[k]; hi = n.h > r.h; lo = n.l < r.l;
+    if (hi === lo) { if (hi) return null; continue; }
+    if (n.c > r.h || n.c < r.l) return null;
+    if ((hi ? n.h - r.h : r.l - n.l) < CRT_MIN_POKE * rng) return null;
+    if (hi ? n.c > r.h - CRT_MIN_DEPTH * rng : n.c < r.l + CRT_MIN_DEPTH * rng) return null;
+    return { j: j, k: k, swept: hi ? "H" : "L", inside: k - j - 1 };
+  }
+  return null;
+}
+/* Key level: the swept edge of candle i sits at an older swing high/low (within 15% of candle i's range), looking back up to 60 closed candles, skipping the 3 just before it. */
+function coachKeyLevel(s, i, swept) {
+  var r = s[i], rng = r.h - r.l, tol = 0.15 * rng, j, m, ok, best = null;
+  for (j = i - 4; j >= Math.max(3, i - 60); j--) {
+    ok = true;
+    for (m = j - 3; m <= j + 3; m++) { if (m === j || m < 0) continue; if (swept === "H" ? s[m].h > s[j].h : s[m].l < s[j].l) { ok = false; break; } }
+    if (!ok) continue;
+    if (Math.abs((swept === "H" ? s[j].h - r.h : s[j].l - r.l)) <= tol || (swept === "H" ? (s[j].h >= r.h - tol && s[j].h <= s[i + 1].h) : (s[j].l <= r.l + tol && s[j].l >= s[i + 1].l))) { best = j; break; }
+  }
+  return best;
+}
+function coachNyParts(t) {
+  var ms = t < 1e11 ? t * 1000 : t, f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false }), o = {}, p = f.formatToParts(new Date(ms));
+  p.forEach(function (x) { o[x.type] = x.value; });
+  return { wd: o.weekday, h: Number(o.hour) % 24 };
+}
+/* Classify a strict CRT at i (candle 1). Needs candles up to i+3 closed for types that look at delivery. Returns list of types that fit. */
+function coachClassify(s, i) {
+  var r = s[i], n = s[i + 1], d = s[i + 2], e = s[i + 3], last = coachLastUsable(s), j = crtJudge(s, i), out = [], rng = r.h - r.l, pos, mid, opp, sweepExt;
+  if (!j || !j.ok || i + 1 > last) return out;
+  mid = (r.h + r.l) / 2;
+  pos = j.swept === "H" ? (n.c - r.l) / rng : (r.h - n.c) / rng; /* 0 = closed at the opposite end, 1 = at the swept edge */
+  opp = function (b) { return j.swept === "H" ? b.l < mid && b.c < n.c : b.h > mid && b.c > n.c; };
+  if (pos <= 0.4) out.push(2);
+  if (i + 2 <= last && d && pos > 0.4 && opp(d)) out.push(1);
+  if (i + 3 <= last && d && e && (n.h - n.l) >= 0.9 * rng && (opp(d) || opp(e)) && (j.swept === "H" ? Math.min(d.l, e.l) < mid : Math.max(d.h, e.h) > mid)) out.push(4);
+  if (coachKeyLevel(s, i, j.swept) !== null) out.push(5);
+  return out;
+}
+function coachTypePool(level) {
+  var s = S.series, out = [], i, last = coachLastUsable(s), cl, ib, lim;
+  if (!s || s.length < 30) return out;
+  if (level === 3) {
+    for (i = 6; i + 3 <= last; i++) { ib = coachInsideBar(s, i, last - 1); if (ib && ib.k + 1 <= last) out.push({ i: ib.j, k: ib.k, swept: ib.swept, inside: ib.inside, yes: true }); }
+    return out;
+  }
+  lim = level === 1 ? last - 1 : last - 3;
+  coachRealList().forEach(function (cnd) {
+    if (cnd.i > lim) return;
+    cl = coachClassify(s, cnd.i);
+    out.push({ i: cnd.i, swept: cnd.swept, types: cl, yes: level === 1 ? true : cl.indexOf(level) >= 0 });
+  });
+  return out;
+}
+function coachTypeNear(level) {
+  var pool = coachTypePool(level).filter(function (x) { return !x.yes; }), out = pool.slice();
+  if (level === 3) {
+    coachRealList().forEach(function (c) { out.push({ i: c.i, k: c.i + 1, swept: c.swept, yes: false, why: "next" }); });
+  }
+  if (level === 1) coachCandidates("near").forEach(function (c) { out.push({ i: c.i, swept: c.swept, yes: false, failed: c.failed, why: "rule" }); });
+  return out;
+}
+function coachTypeExplain(level, q) {
+  var edge = q.swept === "H" ? "high" : "low", other = q.swept === "H" ? "low" : "high";
+  if (q.yes) {
+    if (level === 1) return "Yes. Candle 2 swept candle 1's " + edge + " and closed back inside, and candle 3 moved toward candle 1's " + other + ". That is the 3-candle CRT: range, sweep, then delivery.";
+    if (level === 2) return "Yes. Candle 2 swept candle 1's " + edge + " and closed deep toward the " + other + ", so the same candle did the sweep and the delivery. That is the 2-candle CRT.";
+    if (level === 3) return "Yes. After candle 1, " + q.inside + " candles stayed inside its range, then a later candle purged the " + edge + " and closed back inside. That is the inside-bar CRT.";
+    if (level === 4) return "Yes. Candle 2 purged candle 1's " + edge + ", and the next candles delivered toward the " + other + " over more than one candle. That is the outside-bar CRT.";
+    return "Yes. Candle 2 swept candle 1's " + edge + " right at an older swing " + edge + ", a key level. Wait for candle 2 to close and trade from candle 3.";
+  }
+  if (q.why === "rule") return "No. " + (COACH_WHY[q.failed[0]] || "It does not meet the CRT rules.");
+  if (level === 3 && q.why === "next") return "No. The very next candle swept candle 1, so there were no inside candles in between. An inside-bar CRT needs candles to stay inside the range first.";
+  if (level === 2) return "No. This is a CRT, but candle 2 closed back toward the middle instead of delivering toward the " + other + ". The delivery comes later, so it is not the 2-candle type.";
+  if (level === 4) return "No. This is a CRT, but the delivery did not play out over several candles after a wide candle 2, so it is not the outside-bar type.";
+  if (level === 5) return "No. This is a CRT, but the swept " + edge + " is not at an older swing " + edge + ". Without a key level it is the beginner-mistake setup.";
+  return "No. It is not this type.";
+}
+function coachTimingQ() {
+  var s = S.series, list = coachTypePool(5).filter(function (p) { return p.yes; }), x = coachFresh(list), mode, ny, ans, prompt, opts, ctx;
+  if (!x) return null;
+  mode = Math.floor(Math.random() * 3);
+  if (mode === 0) {
+    ans = "c3"; prompt = "This CRT is at a key level. Candle 2 is still forming. When should you look to trade it?";
+    opts = [{ v: "c2live", label: "Now, while candle 2 forms" }, { v: "c3", label: "After candle 2 closes, on candle 3" }, { v: "c1", label: "Before candle 2 starts" }];
+  } else if (mode === 1) {
+    ny = coachNyParts(s[x.i + 1].t);
+    if (S.tf === "4H") { ans = [1, 5, 9].indexOf(ny.h) >= 0 ? "yes" : "no"; ctx = "candle 2 opened at " + ny.h + ":00 New York time"; prompt = "On the 4-hour chart the key times are the 1am, 5am and 9am candles. Here " + ctx + ". Is candle 2 one of those key-time candles?"; }
+    else if (S.tf === "1D") { ans = ["Mon", "Tue", "Wed"].indexOf(ny.wd) >= 0 ? "yes" : "no"; ctx = "candle 2 is on a " + ny.wd; prompt = "On the daily chart the key days are Monday to Wednesday. Here " + ctx + ". Is candle 2 on a key day?"; }
+    opts = [{ v: "yes", label: "Yes" }, { v: "no", label: "No" }];
+    if (S.tf !== "4H" && S.tf !== "1D") { mode = 0; ans = "c3"; prompt = "This CRT is at a key level. Candle 2 is still forming. When should you look to trade it?"; opts = [{ v: "c2live", label: "Now, while candle 2 forms" }, { v: "c3", label: "After candle 2 closes, on candle 3" }, { v: "c1", label: "Before candle 2 starts" }]; }
+  } else {
+    ans = "wait"; prompt = "Which habit does Romeo call a beginner mistake?";
+    opts = [{ v: "nkl", label: "Trading a CRT with no key level" }, { v: "wait", label: "Waiting for candle 2 to close" }, { v: "key", label: "Looking for an old high or low" }];
+    ans = "nkl";
+  }
+  return { type: "timing", level: 5, mode: mode, i: x.i, t: s[x.i].t, st: s[x.i + 1].t, swept: x.swept, answer: ans, prompt: prompt, options: opts,
+    hl: { pair: [s[x.i].t, s[x.i + 1].t], labels: true } };
+}
+function coachMakeTypeQ(level) {
+  var s = S.series, wantYes = Math.random() < 0.55, list, x, end, T = COACH_TYPES[level];
+  if (level === 5 && Math.random() < 0.4) { var tq = coachTimingQ(); if (tq) return tq; }
+  list = wantYes ? coachTypePool(level).filter(function (p) { return p.yes; }) : coachTypeNear(level);
+  x = coachFresh(list);
+  if (!x) { x = coachFresh(wantYes ? coachTypeNear(level) : coachTypePool(level).filter(function (p) { return p.yes; })); }
+  if (!x) return null;
+  end = level === 3 ? x.k : Math.min(x.i + (level === 1 ? 2 : 3), coachLastUsable(s));
+  return { type: "yesno", level: level, i: x.i, t: s[x.i].t, st: s[x.i + 1].t, end: s[end].t, swept: x.swept, yes: !!x.yes, real: !!x.yes, failed: x.failed || [], why: x.why, inside: x.inside,
+    answer: x.yes ? "yes" : "no",
+    prompt: level === 3 ? "Candle 1 is marked. Is this an inside-bar CRT (Type 3)?" : "Candles 1 and 2 are marked" + (level === 1 ? ", with candle 3 after them" : "") + ". Is this a " + T.name + " (Type " + level + ")?",
+    options: [{ v: "yes", label: "Yes" }, { v: "no", label: "No" }],
+    hl: level === 3 ? { zone: [s[x.i].t, s[x.k].t], pair: [s[x.i].t, s[x.k].t], labels: true } : { pair: [s[x.i].t, s[Math.min(end, x.i + 2)].t], labels: true } };
+}
+/* ---------- Difficulty ladder for the quiz ---------- */
+function coachLevel() { var c = S.coach; return Math.max(1, Math.min(COACH_MAX_LEVEL, (c && c.prefs.level) || 1)); }
+function coachLevelNote(change) {
+  var c = S.coach;
+  if (change > 0) return " Level up! You are now on level " + c.prefs.level + ": " + COACH_LEVELS[c.prefs.level].name + ".";
+  if (change < 0) return " Let's go back to level " + c.prefs.level + " (" + COACH_LEVELS[c.prefs.level].name + ") and build up again.";
+  return "";
+}
+/* Record one finished question and move the level: up after 4 of the last 5 right, down after 3 misses in a row. */
+function coachLevelRecord(ok) {
+  var p = S.coach.prefs, h, sum, change = 0;
+  h = p.lvlHist = (p.lvlHist || []).concat([ok ? 1 : 0]).slice(-5);
+  p.missRun = ok ? 0 : (p.missRun || 0) + 1;
+  sum = h.reduce(function (a, b) { return a + b; }, 0);
+  if (h.length >= 5 && sum >= 4 && p.level < COACH_MAX_LEVEL) { p.level++; p.lvlHist = []; p.missRun = 0; change = 1; }
+  else if (p.missRun >= 3) { if (p.level > 1) { p.level--; change = -1; } p.lvlHist = []; p.missRun = 0; }
+  coachSave();
+  return change;
+}
+function coachClosedLast() { return S.series.length - 2; } /* last closed candle index */
+function coachRealList() { return coachCandidates("real"); }
+function coachNearList(kind) {
+  /* near-misses of one failure kind; kind "both" includes candles that swept both sides */
+  var s = S.series, out = [], i, j, last = coachClosedLast() - 1;
+  if (!s || s.length < 24) return out;
+  for (i = Math.max(6, last - 900); i <= last; i++) {
+    j = crtJudge(s, i);
+    if (!j || j.ok) continue;
+    if (kind === "both") { if (j.failed.indexOf("both") >= 0) out.push({ i: i, failed: j.failed, swept: null }); }
+    else if (j.swept && j.failed.length === 1 && j.failed[0] === kind) out.push({ i: i, failed: j.failed, swept: j.swept });
+  }
+  return out;
+}
+function coachFresh(list) {
+  var c = S.coach, s = S.series, fresh = list.filter(function (x) { return !c.used[S.pair + "|" + S.tf + "|" + s[x.i].t]; });
+  if (!fresh.length) fresh = list;
+  return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : null;
+}
+function coachSweepExtreme(i) { var s = S.series; return s[i + 1]; }
+function coachMakeQ(level) {
+  var s = S.series, c = S.coach, cand, i, r, n, edge, opts, ans, q = null, kinds, k, list, tries, real, pick, w0, w1, idx, labels;
+  if (!s || s.length < 24) return null;
+  if (level === 1) {
+    real = Math.random() < 0.5;
+    cand = coachFresh(coachCandidates(real ? "real" : "near"));
+    if (!cand) { cand = coachFresh(coachCandidates(real ? "near" : "real")); }
+    if (!cand) return null;
+    i = cand.i;
+    return { type: "yesno", i: i, t: s[i].t, st: s[i + 1].t, swept: cand.swept, real: !!cand.real, failed: cand.failed || [], answer: cand.real ? "yes" : "no",
+      prompt: "Candle 1 is the possible CRT candle and candle 2 is the possible sweep. Is this a CRT (the start of a Type 1, 3-candle CRT)?",
+      options: [{ v: "yes", label: "Yes, a CRT" }, { v: "no", label: "No" }], hl: { pair: [s[i].t, s[i + 1].t], labels: true } };
+  }
+  if (level >= 2) return coachMakeTypeQ(level);
+  if (level === 2 || level === 3) {
+    cand = coachFresh(coachRealList());
+    if (!cand) return null;
+    i = cand.i; edge = cand.swept === "H" ? "high" : "low";
+    if (level === 2) return { type: "side", i: i, t: s[i].t, st: s[i + 1].t, swept: cand.swept, answer: cand.swept,
+      prompt: "This is a CRT. Which side of candle 1 did candle 2 sweep?",
+      options: [{ v: "H", label: "The high" }, { v: "L", label: "The low" }, { v: "none", label: "Neither" }], hl: { pair: [s[i].t, s[i + 1].t], labels: true } };
+    return { type: "target", i: i, t: s[i].t, st: s[i + 1].t, swept: cand.swept, answer: cand.swept === "H" ? "down" : "up",
+      prompt: "This is a CRT and candle 2 swept the " + edge + ". Where is the next target, and which way should price go?",
+      options: [{ v: "down", label: "CRT low, down" }, { v: "up", label: "CRT high, up" }, { v: "again", label: "Back past the swept " + edge }], hl: { pair: [s[i].t, s[i + 1].t], labels: true } };
+  }
+  if (level === 4) {
+    kinds = ["inside", "depth", "poke", "swing", "both", "range", "real"];
+    for (tries = 0; tries < 12 && !q; tries++) {
+      k = kinds[Math.floor(Math.random() * kinds.length)];
+      list = k === "real" ? coachRealList() : coachNearList(k);
+      cand = coachFresh(list);
+      if (!cand) continue;
+      i = cand.i;
+      q = { type: "why", i: i, t: s[i].t, st: s[i + 1].t, swept: cand.swept, failed: cand.failed, answer: k === "real" ? "real" : k,
+        prompt: "Look at candle 1 and candle 2. Why is this a CRT, or why is it not?",
+        options: [{ v: "real", label: "It is a CRT" }, { v: "inside", label: "Closed outside" }, { v: "depth", label: "Closed too near the edge" }, { v: "poke", label: "Sweep too small" }, { v: "both", label: "Both sides swept" }, { v: "swing", label: "Not a swing" }, { v: "range", label: "Candle 1 too small" }],
+        hl: { pair: [s[i].t, s[i + 1].t], labels: true } };
+    }
+    return q;
+  }
+  /* level 5: pick the CRT candle among a window of candles, then target, then invalidation */
+  var reals = coachRealList();
+  if (!reals.length) return null;
+  cand = coachFresh(reals); i = cand.i;
+  w0 = Math.max(0, i - 4 - Math.floor(Math.random() * 3)); w1 = Math.min(coachClosedLast(), i + 5 + Math.floor(Math.random() * 3));
+  return { type: "pick", i: i, t: s[i].t, st: s[i + 1].t, swept: cand.swept, answer: s[i].t, step: 0, w0: s[w0].t, w1: s[w1].t, picks: [],
+    prompt: "Find the CRT candle in the shaded window and click it on the chart with the CRT tool.",
+    options: [], hl: { zone: [s[w0].t, s[w1].t] } };
+}
+function coachExplain(q, ok, given) {
+  var s = S.series, edge = q.swept === "H" ? "high" : "low", txt = "", why = { inside: "closed outside", depth: "closed too near the edge", poke: "sweep too small", both: "both sides swept", swing: "not a swing", range: "candle 1 too small" };
+  if (q.type === "timing") {
+    var tx = q.mode === 0 ? "Wait for candle 2 to close, and trade from candle 3. Candle 2 can still change while it is forming." : q.mode === 1 ? "Time context matters: weekly weeks 1 to 3, daily Monday to Wednesday, and the 4-hour 1am, 5am and 9am candles (New York time)." : "Trading a CRT with no key level, such as an old high or low, is the beginner mistake. Waiting for candle 2 to close is the right habit.";
+    return (ok ? "Correct! " : "Not this time. ") + tx;
+  }
+  if (q.type === "yesno" && q.level >= 2) return (ok ? "Correct! " : "Not this time. ") + coachTypeExplain(q.level, q);
+  if (q.type === "yesno") {
+    if (q.real) txt = "It is a CRT: candle 2 swept candle 1's " + edge + " and closed back inside, candle 1 is a clear range candle and a swing, and the sweep and close are clear.";
+    else txt = "It is not a CRT. " + (COACH_WHY[q.failed[0]] || (q.failed[0] === "both" ? "Candle 2 swept both sides of candle 1." : ""));
+  } else if (q.type === "side") {
+    txt = "Candle 2 went past candle 1's " + edge + " and closed back inside, so the " + edge + " was swept.";
+  } else if (q.type === "target") {
+    txt = q.swept === "H" ? "The high was swept, so the next target is the CRT low (candle 1's low) and price is expected to move down." : "The low was swept, so the next target is the CRT high (candle 1's high) and price is expected to move up.";
+  } else if (q.type === "why") {
+    txt = q.answer === "real" ? "It is a CRT: candle 2 swept candle 1's " + edge + " and closed back inside, and all the rules hold." : "Not a CRT: " + (COACH_WHY[q.answer] || (q.answer === "both" ? "Candle 2 swept both the high and the low of candle 1, so there is no single swept side." : ""));
+  } else if (q.type === "pick") {
+    txt = q.pickWhy || "";
+  }
+  return (ok ? "Correct! " : "Not this time. ") + txt;
+}
+function coachFinishQ(ok, explain) {
+  var c = S.coach, q = c.lq, change;
+  q.done = true; q.ok = ok;
+  if (c.round && c.round.kind === "quiz") c.round.answered = q.given === "yes";
+  c.q.n++; if (ok) c.q.correct++;
+  c.prefs.quizAsked++; if (ok) c.prefs.quizCorrect++;
+  change = coachLevelRecord(ok);
+  c.msg = explain + coachLevelNote(change);
+  coachRender(); scheduleDraw();
+}
+function coachLvlAnswer(v) {
+  var c = S.coach, q = c && c.lq, ok;
+  if (!q || q.done || q.type === "pick") return;
+  q.given = v; ok = String(v) === String(q.answer);
+  coachFinishQ(ok, coachExplain(q, ok));
+}
+/* Level 5 chart click. Returns true when the click was consumed. */
+function coachLvlPick(i, bar) {
+  var c = S && S.coach, q = c && c.open && c.step === "quiz" ? c.lq : null, s = S.series, ok, edge;
+  if (!q || q.type !== "pick" || q.done || q.step !== 0) return false;
+  q.picks.push(bar.t);
+  if (bar.t === q.t) {
+    q.step = 1; q.pickOk = true;
+    c.hl = { pair: [q.t, q.st], ring: q.t, labels: true };
+    c.msg = "Yes, that is the CRT candle. Now: which target comes next?";
+    coachRender(); scheduleDraw(); return true;
+  }
+  q.tries = (q.tries || 0) + 1;
+  if (i === coachIndexOf(s, q.st)) c.msg = "That is the sweep candle, the one after the CRT candle. Try the candle just before it.";
+  else c.msg = "Not that one. Look for a big candle whose high or low is swept by the next candle, which closes back inside.";
+  if (q.tries >= 2) {
+    q.pickOk = false; q.step = 1;
+    c.hl = { pair: [q.t, q.st], ring: q.t, labels: true };
+    c.msg = "The CRT candle is the ringed one. Keep going: which target comes next?";
+  }
+  coachRender(); scheduleDraw(); return true;
+}
+function coachLvlStep(v) {
+  var c = S.coach, q = c && c.lq, s = S.series, ok, edge, n;
+  if (!q || q.type !== "pick" || q.done || q.step < 1) return;
+  edge = q.swept === "H" ? "high" : "low"; n = s[coachIndexOf(s, q.st)];
+  if (q.step === 1) {
+    q.t1 = v; q.t1ok = v === (q.swept === "H" ? "down" : "up");
+    q.step = 2;
+    c.msg = (q.t1ok ? "Right. " : "Not quite: ") + (q.swept === "H" ? "the high was swept, so the target is the CRT low and price is expected to go down. " : "the low was swept, so the target is the CRT high and price is expected to go up. ") + "Last: where is the setup invalidated?";
+    coachRender(); scheduleDraw(); return;
+  }
+  q.t2 = v; q.t2ok = v === (q.swept === "H" ? "above" : "below");
+  ok = !!q.pickOk && q.t1ok && q.t2ok;
+  q.pickWhy = (q.pickOk ? "You found the CRT candle. " : "The CRT candle was the ringed one. ") +
+    (q.swept === "H" ? "Target: the CRT low. Invalidation: a close above the sweep candle's high (" + (n ? n.h.toFixed(5) : "") + ")." : "Target: the CRT high. Invalidation: a close below the sweep candle's low (" + (n ? n.l.toFixed(5) : "") + ").") +
+    (q.t2ok ? "" : " Your invalidation answer was not right.");
+  coachFinishQ(ok, (ok ? "Correct! " : "Not this time. ") + q.pickWhy);
 }
 function coachQuizStart() {
   var c = S.coach;
@@ -2467,8 +2800,26 @@ function coachQuizStart() {
   coachQuizNext();
 }
 function coachQuizNext() {
-  var c = S.coach, kind, cand, s = S.series, i;
+  var c = S.coach, kind, cand, s = S.series, i, lq;
   c.step = "quiz"; c.pending = false;
+  if (coachLevel() >= 1 && c.ladder !== false) {
+    if (c.q.n >= c.q.total) {
+      c.q.done = true; c.round = null; c.lq = null; c.hl = null;
+      if (c.q.correct > c.prefs.best) c.prefs.best = c.q.correct;
+      coachSave(); coachRender(); scheduleDraw(); return;
+    }
+    lq = coachMakeQ(coachLevel());
+    if (!lq) { c.round = null; c.lq = null; c.hl = null; c.msg = "Not enough candles on this chart for a quiz yet. Try another timeframe."; coachRender(); return; }
+    c.lq = lq; c.round = null; c.msg = "";
+    if (lq.type === "yesno" && coachLevel() === 1) c.round = { kind: "quiz", t: lq.t, st: lq.st, swept: lq.swept, real: lq.real, failed: lq.failed, tf: S.tf, pair: S.pair, tries: 0, hint: 0, state: "asking", answered: null };
+    c.used[S.pair + "|" + S.tf + "|" + lq.t] = true;
+    lq.tf = S.tf; lq.pair = S.pair;
+    c.hl = lq.hl;
+    coachFocus(Math.max(0, lq.i - (lq.type === "pick" ? 6 : 0)), lq.i + (lq.type === "pick" ? 6 : 1));
+    if (lq.type === "pick" && S.tool !== "crt") setTool("crt");
+    c.needNudge = true; c.keepOpen = false;
+    coachRender(); scheduleDraw(); return;
+  }
   if (c.q.n >= c.q.total) {
     c.q.done = true; c.round = null; c.hl = null;
     if (c.q.correct > c.prefs.best) c.prefs.best = c.q.correct;
@@ -2533,6 +2884,7 @@ function coachTick(series) {
   var c = S && S.coach, r;
   if (!c || !c.open || c.pending) return;
   r = c.round;
+  if (!r && c.lq && c.step === "quiz" && !c.q.done) r = { tf: c.lq.tf || S.tf, pair: c.lq.pair || S.pair, t: c.lq.t, st: c.lq.st };
   if (!r || !series || series.length < 4) return;
   if (r.tf !== S.tf || r.pair !== S.pair || coachIndexOf(series, r.t) < 0 || coachIndexOf(series, r.st) < 0 || r.st > series[series.length - 2].t) {
     c.pending = true;
@@ -2591,13 +2943,14 @@ function coachOverlay(ctx, layout) {
 }
 function coachProgressLine() {
   var p = S.coach.prefs;
-  return "Marked " + p.marked + " (" + p.firstTry + " first try) &middot; Quiz " + p.quizCorrect + "/" + p.quizAsked + " right &middot; Best " + p.best + "/" + COACH_QUIZ_LEN;
+  return "Level " + coachLevel() + "/5 &middot; Marked " + p.marked + " (" + p.firstTry + " first try) &middot; Quiz " + p.quizCorrect + "/" + p.quizAsked + " right &middot; Best " + p.best + "/" + COACH_QUIZ_LEN;
 }
 function coachRender() {
-  var el = document.getElementById("coach-panel"), c = S && S.coach, h = "", r, tabs, body = "", btn;
+  var el = document.getElementById("coach-panel"), c = S && S.coach, h = "", r, tabs, body = "", btn, lv, hist, lq;
   if (!el) return;
   if (!c || !c.open) { el.hidden = true; el.innerHTML = ""; return; }
   function b(act, label, cls, title) { return "<button type='button' data-coach='" + act + "' class='" + (cls || "") + "'" + (title ? " title='" + title + "'" : "") + ">" + label + "</button>"; }
+  var lv, hist, lq;
   tabs = [["intro", "Learn"], ["find", "Practice"], ["quiz", "Quiz"]].map(function (t) { return "<button type='button' data-coach='tab-" + t[0] + "' class='co-tab" + (c.step === t[0] ? " on" : "") + "'>" + t[1] + "</button>"; }).join("");
   h += "<div class='co-head' title='Drag here to move the coach'><span class='co-grip' aria-hidden='true'>&#8942;&#8942;</span><span class='co-title'>CRT Coach</span><span class='co-tabs'>" + tabs + "</span>" +
     "<button type='button' data-coach='fold' class='co-x' title='" + (c.folded ? "Show the lesson" : "Fold the lesson") + "' aria-label='Fold'>" + (c.folded ? "&#9662;" : "&#9652;") + "</button>" +
@@ -2609,6 +2962,12 @@ function coachRender() {
         "<ol class='co-list'><li><b>The CRT candle</b> is a candle with a bigger-than-usual range. Its high and low are the <b>CRT range</b>.</li>" +
         "<li>The <b>next candle sweeps</b> one side: it pokes past the CRT high (or low)...</li>" +
         "<li>...and then <b>closes back inside</b> the range. That is a CRT. Mark the CRT candle's high and low with the CRT tool.</li></ol>" +
+        (function () {
+          var L = coachLevel(), T = COACH_TYPES[L], nav = "";
+          nav = "<div class='co-types'>" + [1, 2, 3, 4, 5].map(function (k) { return "<button type='button' data-coach='lvl-" + k + "' class='co-type" + (k === L ? " on" : "") + "' title='" + COACH_LEVELS[k].name + "'>Type " + k + "</button>"; }).join("") + "</div>";
+          return nav + "<p class='co-typename'><b>" + COACH_LEVELS[L].name + "</b></p><ol class='co-list co-card'>" + T.card.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol><p class='co-sub'>" + T.tip + "</p>" +
+            "<p class='co-credit'>CRT types as taught by Romeo (<a href='https://www.youtube.com/@romeotpt' target='_blank' rel='noopener noreferrer'>@romeotpt on YouTube</a>), the author of CRT and turtle soup. Explained here in our own words.</p>";
+        })() +
         "<div class='co-btns'>" + b("start", "Start practice", "pri") + b("tab-quiz", "Quiz me") + "</div>";
     } else if (c.step === "find") {
       body += "<p class='co-msg'>" + (c.msg || "") + "</p><div class='co-btns'>";
@@ -2617,6 +2976,32 @@ function coachRender() {
       } else body += b("next", r ? "Next setup" : "Try again", "pri");
       body += "</div>";
       if (r && r.state === "asking") body += "<p class='co-sub'>Tries: " + r.tries + " of 3</p>";
+    } else if (c.step === "quiz" && c.ladder !== false) {
+      lv = coachLevel(); hist = c.prefs.lvlHist || [];
+      body += "<div class='co-level' data-level='" + lv + "'><span class='co-badge'>Level " + lv + " &middot; " + COACH_LEVELS[lv].name + "</span><span class='co-dots' title='Results in the last questions at this level'>" +
+        [0, 1, 2, 3, 4].map(function (k) { return "<i class='" + (k < hist.length ? (hist[k] ? "ok" : "bad") : "") + "'></i>"; }).join("") + "</span></div>";
+      lq = c.lq;
+      if (c.q.done) {
+        body += "<p class='co-msg'><b>Quiz done: " + c.q.correct + " of " + c.q.total + " right.</b> " + (c.msg && /Level/.test(c.msg) ? "" : "") + (c.q.correct === c.q.total ? "Perfect score!" : c.q.correct >= 3 ? "Nice work. Try again for a perfect score." : "Keep practicing. The Practice tab shows real setups.") + "</p>" +
+          "<p class='co-sub'>Now on level " + lv + ": " + COACH_LEVELS[lv].desc + (lv < COACH_MAX_LEVEL ? " Get 4 of 5 right to move up." : " This is the top level.") + "</p>" +
+          "<div class='co-btns'>" + b("quiz-again", "Quiz again", "pri") + b("tab-find", "Practice") + "</div>";
+      } else if (!lq) {
+        body += "<p class='co-msg'>" + (c.msg || "") + "</p><div class='co-btns'>" + b("quiz-again", "Try again", "pri") + "</div>";
+      } else {
+        body += "<p class='co-sub'>Question " + Math.min(c.q.n + (lq.done ? 0 : 1), c.q.total) + " of " + c.q.total + " &middot; " + c.q.correct + " right so far</p>";
+        if (lq.type === "pick" && !lq.done && lq.step === 0) {
+          body += "<p class='co-msg'>" + (c.msg || lq.prompt) + "</p><div class='co-btns'>" + b("tool", "Use CRT tool", S.tool === "crt" ? "on" : "") + "</div>" + (lq.tries ? "<p class='co-sub'>Tries: " + lq.tries + " of 2</p>" : "");
+        } else if (lq.type === "pick" && !lq.done) {
+          body += "<p class='co-msg'>" + c.msg + "</p><div class='co-btns'>";
+          if (lq.step === 1) body += b("lv:down", "CRT low, down", "pri") + b("lv:up", "CRT high, up") ;
+          else body += b("lv:above", "Close above sweep high", "pri") + b("lv:below", "Close below sweep low");
+          body += "</div><p class='co-sub'>Step " + (lq.step + 1) + " of 3</p>";
+        } else if (!lq.done) {
+          body += "<p class='co-msg'>" + lq.prompt + "</p><div class='co-btns'>" + lq.options.map(function (o, k) { return b(lq.type === "yesno" && !lq.level ? o.v : "lv:" + o.v, o.label, k === 0 ? "pri" : ""); }).join("") + "</div>";
+        } else {
+          body += "<p class='co-msg'>" + (c.msg || "") + "</p><div class='co-btns'>" + b("qnext", c.q.n >= c.q.total ? "See score" : "Next question", "pri") + "</div>";
+        }
+      }
     } else if (c.step === "quiz") {
       if (c.q.done) {
         body += "<p class='co-msg'><b>Quiz done: " + c.q.correct + " of " + c.q.total + " right.</b> " + (c.q.correct === c.q.total ? "Perfect score!" : c.q.correct >= 3 ? "Nice work. Try again for a perfect score." : "Keep practicing. The Practice tab shows real setups.") + "</p>" +
@@ -2687,10 +3072,11 @@ function coachPanelClick(e) {
   if (a === "resetpos") { coachResetPos(); return; }
   if (a === "restart") {
     if (!c.confirmRestart) { c.confirmRestart = true; coachRender(); setTimeout(function () { if (S.coach === c && c.confirmRestart) { c.confirmRestart = false; coachRender(); } }, 3500); return; }
-    c.prefs = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: c.prefs.keep, introSeen: false }; c.used = {};
+    c.prefs = { marked: 0, firstTry: 0, quizAsked: 0, quizCorrect: 0, best: 0, keep: c.prefs.keep, introSeen: false, level: 1, lvlHist: [], missRun: 0 }; c.used = {};
     c.confirmRestart = false; coachSave(); coachGo("intro"); return;
   }
   if (a.indexOf("tab-") === 0) { coachGo(a.slice(4)); return; }
+  if (a.indexOf("lvl-") === 0) { c.prefs.level = Math.max(1, Math.min(COACH_MAX_LEVEL, Number(a.slice(4)) || 1)); c.prefs.lvlHist = []; c.prefs.missRun = 0; coachSave(); coachRender(); return; }
   if (a === "start") { coachGo("find"); return; }
   if (a === "tool") { setTool("crt"); coachRender(); return; }
   if (a === "hint") {
@@ -2707,8 +3093,9 @@ function coachPanelClick(e) {
   if (a === "next") { coachNewFind(); return; }
   if (a === "quiz-again") { coachQuizStart(); return; }
   if (a === "qnext") { coachQuizNext(); return; }
-  if (a === "yes") { coachAnswer(true); return; }
-  if (a === "no") { coachAnswer(false); return; }
+  if (a.indexOf("lv:") === 0) { if (c.lq && c.lq.type === "pick") coachLvlStep(a.slice(3)); else coachLvlAnswer(a.slice(3)); return; }
+  if (a === "yes") { if (c.lq) coachLvlAnswer("yes"); else coachAnswer(true); return; }
+  if (a === "no") { if (c.lq) coachLvlAnswer("no"); else coachAnswer(false); return; }
 }
 function coachInit() {
   var el = document.getElementById("coach-panel");
@@ -3730,7 +4117,7 @@ function renderUI() {
     posSec.className = "show";
     if (posSig !== lastPosSig) {
       lastPosSig = posSig;
-      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
+      document.getElementById("positions-table").innerHTML = "<thead><tr><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL / TP</th><th>P&amp;amp;L</th><th>Close</th></tr></thead><tbody>" + S.positions.map(function (p) {
         var ps = SPECS[p.pair], pending = p.status === "pending", pnl = pending ? { pips: 0, usd: 0 } : positionPnl(p, S.quotes[p.pair]), tone = pending ? "" : (pnl.usd > 0 ? "up" : pnl.usd < 0 ? "down" : "");
         var side = pending ? ((p.side === "buy" ? "Buy " : "Sell ") + (p.type === "stop" ? "stop" : (p.type === "market" ? "market" : "limit"))) : (p.side === "buy" ? "Buy" : "Sell");
         var action = pending ? ("<button type='button' data-cancel='" + p.id + "'>Cancel</button>") : ("<button type='button' data-close='" + p.id + "'>Close</button>");
@@ -3754,7 +4141,7 @@ function renderUI() {
     histSec.className = "show";
     if (histSig !== lastHistSig) {
       lastHistSig = histSig;
-      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
+      document.getElementById("history-table").innerHTML = "<thead><tr><th>When</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry → exit</th><th>P&amp;amp;L</th><th>Reason</th></tr></thead><tbody>" + S.history.map(function (t) {
         var ps = SPECS[t.pair], tone = t.usd > 0 ? "up" : t.usd < 0 ? "down" : "";
         var held = (t.openedAt != null && t.closedAt != null) ? (" · held " + formatDuration(t.closedAt - t.openedAt)) : "";
         var seedBit = (S.engine && S.engine.seed != null) ? (" · seed " + S.engine.seed) : "";
