@@ -2483,6 +2483,70 @@ function coachNudge(layout) {
   }
   c.pos = null; coachApplyPos();
 }
+/* Small phones (under 390 px wide): the panel is nearly as wide as the chart, so when the marked candles reach down
+   behind it, squeeze the price scale so those candles (and their number circles and labels) sit clear of the panel.
+   Only runs when something is actually covered, and the next example resets the scale (coachFocus). */
+function coachClearSmall(layout) {
+  var c = S && S.coach, hl = c && c.open ? c.hl : null, el = document.getElementById("coach-panel"), box, pr, vis, times = [], bars = [], k, j, t;
+  var top = Infinity, bot = -Infinity, pt, pb, bw, bh, range, newRange, f, lo, hi, guard = 0;
+  if (!hl || !el || el.hidden || c.folded) return;
+  box = coachBoxRect(); if (!box || !box.width || box.width >= 390) return;
+  vis = layout.vis; if (!vis || !vis.length) return;
+  if (hl.marks) hl.marks.forEach(function (m) { times.push(m[0]); });
+  else if (hl.pair && hl.labels) times.push(hl.pair[0], hl.pair[1]);
+  if (hl.ring) times.push(hl.ring);
+  if (hl.notes) hl.notes.forEach(function (n) { times.push(n[0]); });
+  if (!times.length && hl.zone && c.lq && c.lq.type === "pick") { /* tap questions: the candles inside the shaded zone are the ones to look at */ for (k = 0; k < vis.length; k++) if (vis[k].t >= hl.zone[0] && vis[k].t <= hl.zone[1]) times.push(vis[k].t); }
+  for (k = 0; k < vis.length; k++) if (times.indexOf(vis[k].t) >= 0) bars.push(vis[k]);
+  if (!bars.length) return;
+  pr = el.getBoundingClientRect();
+  var pl = pr.left - box.left, prr = pr.right - box.left; pt = pr.top - box.top; pb = pr.bottom - box.top;
+  bw = box.width; bh = box.height;
+  function covered() {
+    var q, x, a, b2, y0, y1, cy, bar;
+    for (q = 0; q < bars.length; q++) {
+      bar = bars[q]; x = null;
+      for (j = 0; j < vis.length; j++) if (vis[j].t === bar.t) x = xAtSeries(layout, layout.visStart + j);
+      if (x === null) continue;
+      if (x + layout.slot / 2 < pl || x - layout.slot / 2 > prr) continue;
+      y0 = yOfPrice(layout, bar.h); y1 = yOfPrice(layout, bar.l);
+      cy = Math.max(layout.padT + 10, y0 - 12);
+      if (cy + 9 > pt - 2 && cy - 9 < pb + 2) return true;          /* number circle */
+      if (y1 > pt - 2 && y0 < pb + 2) return true;                     /* candle itself */
+      if (hl.notes && y1 + 24 > pt - 2 && y0 < pb + 2) return true;   /* time label under the candle */
+    }
+    if (hl.levels) for (q = 0; q < hl.levels.length; q++) { var ly = yOfPrice(layout, hl.levels[q].p); if (ly + 16 > pt - 2 && ly - 16 < pb + 2 && prr > layout.padL + layout.plotW - 150) return true; }
+    return false;
+  }
+  if (!covered()) return;
+  lo = Infinity; hi = -Infinity;
+  for (k = 0; k < bars.length; k++) { lo = Math.min(lo, bars[k].l); hi = Math.max(hi, bars[k].h); }
+  if (hl.levels) hl.levels.forEach(function (lv) { lo = Math.min(lo, lv.p); hi = Math.max(hi, lv.p); });
+  range = layout.maxP - layout.minP;
+  if (!(range > 0)) return;
+  var panelLow = pt > bh / 2;  /* panel sits in the lower half: move candles up; otherwise move them down */
+  for (guard = 0; guard < 14 && covered(); guard++) {
+    range = layout.maxP - layout.minP;
+    newRange = range * 1.14;
+    if (panelLow) { layout.minP = layout.maxP - newRange; }
+    else { layout.maxP = layout.minP + newRange; }
+    S.priceScale = { auto: false, minP: layout.minP, maxP: layout.maxP };
+    c.scaledSmall = true; c.scaleDirty = true;
+    /* re-evaluate candle positions with the new scale */
+    if (!covered()) break;
+    if (newRange > range * 40) break;
+  }
+  if (c.scaleDirty) { c.scaleDirty = false; scheduleDraw(); }
+  if (covered() && !c.keepOpen) {
+    /* still covered: fold the panel to its header and park it at the edge farther from the candles */
+    c.folded = true; c.autoFolded = true; coachRender();
+    var hh = el.getBoundingClientRect().height, yTopC = Infinity, yBotC = -Infinity;
+    for (k = 0; k < bars.length; k++) { yTopC = Math.min(yTopC, yOfPrice(layout, bars[k].h) - 22); yBotC = Math.max(yBotC, yOfPrice(layout, bars[k].l)); }
+    var hy = yTopC >= bh - yBotC ? 6 : Math.max(0, bh - hh - 6);
+    c.pos = { x: Math.round(Math.max(0, Math.min(pr.left - box.left, bw - el.getBoundingClientRect().width))), y: Math.round(hy), w: Math.round(pr.width) };
+    coachApplyPos();
+  }
+}
 function coachSave() { try { if (S && S.coach) localStorage.setItem(COACH_KEY, JSON.stringify(S.coach.prefs)); } catch (e) {} }
 /* Same five rules as crtFind, but reports which ones failed (used for the lesson's near-misses). */
 function crtJudge(series, i) {
@@ -3234,7 +3298,8 @@ function coachTick(series) {
   }
 }
 function coachOverlay(ctx, layout) {
-  if (S && S.coach && S.coach.needNudge) coachNudge(layout);
+  if (S && S.coach && S.coach.needNudge) { coachNudge(layout); if (S.coach) S.coach.clearPending = true; }
+  if (S && S.coach && S.coach.open && S.coach.clearPending) { S.coach.clearPending = false; coachClearSmall(layout); }
   var c = S && S.coach, hl = c && c.open ? c.hl : null, vis = layout.vis, slot = layout.slot, r0 = layout.padL + layout.plotW;
   if (!hl || !vis || !vis.length) return;
   function xOf(t) {
@@ -3391,8 +3456,10 @@ function coachOpen() {
   if (!S || !el) return;
   coachInit();
   if (S.coach && S.coach.open) return;
+  var scaleWasAuto = !S.priceScale || S.priceScale.auto !== false;
   c = { open: true, folded: false, step: "intro", prefs: coachLoad(), round: null, hl: null, q: { n: 0, correct: 0, total: COACH_QUIZ_LEN, done: false }, used: {}, msg: "", pending: false, confirmRestart: false, made: [] };
   c.saved = { sma: !!S.showSma, ema: !!S.showEma, rsi: !!S.showRsi, crt: !!S.showCrt, day: S.showDayLines !== false };
+  c.scaleWasAuto = scaleWasAuto;
   c.userPos = coachPosLoad(); c.pos = c.userPos; c.needNudge = false;
   S.coach = c;
   S.showSma = false; S.showEma = false; S.showRsi = false; S.showCrt = false; S.showDayLines = false;
@@ -3409,6 +3476,7 @@ function coachClose() {
     if (S.selectedId && !S.drawings.some(function (d) { return d.id === S.selectedId; })) S.selectedId = null;
   }
   coachSave();
+  if (c.scaledSmall && c.scaleWasAuto !== false) { S.priceScale = { auto: true, minP: 0, maxP: 1 }; S.autoRange = null; S.forceFit = true; }
   if (c.saved) { S.showSma = c.saved.sma; S.showEma = c.saved.ema; S.showRsi = c.saved.rsi; S.showCrt = c.saved.crt; S.showDayLines = c.saved.day; }
   S.coach = null;
   initControls();
