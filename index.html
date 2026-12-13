@@ -515,9 +515,9 @@
   }
 
   #coach-panel {
-    position: absolute; z-index: 14; top: 8px; right: 64px; width: min(300px, calc(100% - 140px)); max-height: calc(100% - 56px);
+    position: absolute; z-index: 14; top: 8px; right: 64px; width: min(276px, calc(100% - 140px)); max-height: calc(100% - 56px);
     overflow: auto; background: #fff; border: 1px solid #d0d0d0; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.16);
-    font-size: 12.5px; line-height: 1.35; color: #111; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    font-size: 13px; line-height: 1.35; color: #111; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   }
   #coach-panel[hidden] { display: none; }
   #coach-panel .co-head { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #ececec; position: sticky; top: 0; background: #fff; }
@@ -538,7 +538,7 @@
   #coach-panel button.co-link { border: none; background: none; text-decoration: underline; color: #555; min-height: 22px; padding: 0 2px; font-size: 11px; }
   #coach-panel .co-svg { max-height: 175px; display: block; }
   #coach-panel .co-cap { margin: 2px 0 4px; }
-  #coach-panel .co-body { padding: 6px 9px 4px; }
+  #coach-panel .co-body { padding: 5px 8px 3px; }
   #coach-panel .co-list { margin: 4px 0 6px; padding-left: 18px; }
   #coach-panel .co-list li { margin: 3px 0; }
   #coach-panel .co-msg { margin: 4px 0 6px; }
@@ -564,9 +564,9 @@
   #coach-panel .co-keep { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
   #tv-toolbar #btn-coach.active { background: #e8f1fb; color: #0d47a1; box-shadow: inset 0 0 0 1px #0d47a1; }
   @media (max-width: 700px) {
-    #coach-panel { top: auto; bottom: 34px; left: 62px; right: 6px; width: auto; max-height: 46%; }
+    #coach-panel { top: auto; bottom: 34px; left: auto; right: 6px; width: min(276px, calc(100% - 68px)); max-height: 46%; }
     #coach-panel button { min-height: 34px; }
-    #coach-panel .co-list { font-size: 12px; }
+    #coach-panel .co-list { font-size: 13px; }
   }
   #replay-bar {
     position: absolute; z-index: 13; top: 8px; left: 50%; transform: translateX(-50%);
@@ -3153,11 +3153,44 @@ function coachLvlAnswer(v) {
   coachFinishQ(ok, coachExplain(q, ok));
 }
 /* Level 5 chart click. Returns true when the click was consumed. */
+/* Whole-chart pick questions: is candle i (a closed candle) the range candle, or the sweep candle, of ANY qualifying CRT of the asked type?
+   Independent of the tutor's own example. Returns {range, sweep, swept} or null. */
+function coachAltCrt(q, i) {
+  var s = S.series, last = coachLastUsable(s), lv = q.level, wantSweep = q.kind === "tap" && q.variant === "sweep", r, k, j, ib, list, cands = [];
+  function fits(range, swept) {
+    if (lv === 4) return coachClassify(s, range).indexOf(4) >= 0;
+    if (lv === 5) return coachKeyLevel(s, range, swept) !== null;
+    return true;
+  }
+  if (lv === 3) {
+    for (j = 6; j + 3 <= last; j++) { ib = coachInsideBar(s, j, last - 1); if (ib && ib.k + 1 <= last) cands.push({ range: ib.j, sweep: ib.k, swept: ib.swept }); }
+  } else {
+    list = coachRealList();
+    for (k = 0; k < list.length; k++) { r = list[k]; if (r.i + 1 > last) continue; if (fits(r.i, r.swept)) cands.push({ range: r.i, sweep: r.i + 1, swept: r.swept }); }
+  }
+  for (k = 0; k < cands.length; k++) if ((wantSweep ? cands[k].sweep : cands[k].range) === i) return cands[k];
+  return null;
+}
 function coachLvlPick(i, bar) {
   var c = S && S.coach, q = c && c.open && c.step === "quiz" ? c.lq : null, s = S.series, target;
   if (!q || q.type !== "pick" || q.done || q.step !== 0) return false;
   target = q.answerT || q.t;
   q.picks.push(bar.t);
+  if (bar.t !== target && (q.kind === "tap" || q.kind === "multi")) {
+    var alt = coachAltCrt(q, i);
+    if (alt) {
+      q.alt = alt;
+      if (q.single) {
+        c.hl = { zone: q.hl && q.hl.zone, ring: bar.t, ringLabel: q.ringLabel };
+        coachFinishQ(true, "Correct! Also a valid CRT: the candle you tapped is the " + (q.variant === "sweep" ? "sweep candle" : "range candle") + " of another real CRT" + (q.level >= 3 ? " of this type" : "") + ", which swept the " + coachEdge(alt.swept) + ". The tutor had another example in mind, but any qualifying CRT counts.");
+        return true;
+      }
+      q.step = 1; q.pickOk = true; q.altSwept = alt.swept; q.altRange = alt.range; q.altSweep = alt.sweep;
+      c.hl = { pair: [s[alt.range].t, s[alt.sweep].t], ring: s[alt.range].t, labels: true };
+      c.msg = "Yes, also a valid CRT: that is another CRT candle, and the next candle swept its " + coachEdge(alt.swept) + ". Now: which target comes next?";
+      coachRender(); scheduleDraw(); return true;
+    }
+  }
   if (bar.t === target) {
     if (q.single) { c.hl = { zone: q.hl && q.hl.zone, ring: target, ringLabel: q.ringLabel }; coachFinishQ(true, coachExplain(q, true)); return true; }
     q.step = 1; q.pickOk = true;
@@ -3180,17 +3213,18 @@ function coachLvlPick(i, bar) {
 function coachLvlStep(v) {
   var c = S.coach, q = c && c.lq, s = S.series, ok, edge, n;
   if (!q || q.type !== "pick" || q.done || q.step < 1) return;
-  edge = q.swept === "H" ? "high" : "low"; n = s[coachIndexOf(s, q.st)];
+  var sw = q.altSwept || q.swept;
+  edge = sw === "H" ? "high" : "low"; n = q.altSweep != null ? s[q.altSweep] : s[coachIndexOf(s, q.st)];
   if (q.step === 1) {
-    q.t1 = v; q.t1ok = v === (q.swept === "H" ? "down" : "up");
+    q.t1 = v; q.t1ok = v === (sw === "H" ? "down" : "up");
     q.step = 2;
-    c.msg = (q.t1ok ? "Right. " : "Not quite: ") + (q.swept === "H" ? "the high was swept, so the target is the CRT low and price is expected to go down. " : "the low was swept, so the target is the CRT high and price is expected to go up. ") + "Last: where is the setup invalidated?";
+    c.msg = (q.t1ok ? "Right. " : "Not quite: ") + (sw === "H" ? "the high was swept, so the target is the CRT low and price is expected to go down. " : "the low was swept, so the target is the CRT high and price is expected to go up. ") + "Last: where is the setup invalidated?";
     coachRender(); scheduleDraw(); return;
   }
-  q.t2 = v; q.t2ok = v === (q.swept === "H" ? "above" : "below");
+  q.t2 = v; q.t2ok = v === (sw === "H" ? "above" : "below");
   ok = !!q.pickOk && q.t1ok && q.t2ok;
-  q.pickWhy = (q.pickOk ? "You found the CRT candle. " : "The CRT candle was the ringed one. ") +
-    (q.swept === "H" ? "Target: the CRT low. Invalidation: a close above the sweep candle's high (" + (n ? coachPx(n.h) : "") + ")." : "Target: the CRT high. Invalidation: a close below the sweep candle's low (" + (n ? coachPx(n.l) : "") + ").") +
+  q.pickWhy = (q.alt ? "Also a valid CRT: you found another CRT candle. " : q.pickOk ? "You found the CRT candle. " : "The CRT candle was the ringed one. ") +
+    (sw === "H" ? "Target: the CRT low. Invalidation: a close above the sweep candle's high (" + (n ? coachPx(n.h) : "") + ")." : "Target: the CRT high. Invalidation: a close below the sweep candle's low (" + (n ? coachPx(n.l) : "") + ").") +
     (q.t2ok ? "" : " Your invalidation answer was not right.");
   coachFinishQ(ok, (ok ? "Correct! " : "Not this time. ") + q.pickWhy);
 }
@@ -3382,7 +3416,7 @@ function coachRender() {
   function b(act, label, cls, title) { return "<button type='button' data-coach='" + act + "' class='" + (cls || "") + "'" + (title ? " title='" + title + "'" : "") + ">" + label + "</button>"; }
   var lv, hist, lq;
   tabs = [["intro", "Learn"], ["find", "Practice"], ["quiz", "Quiz"]].map(function (t) { return "<button type='button' data-coach='tab-" + t[0] + "' class='co-tab" + (c.step === t[0] ? " on" : "") + "'>" + t[1] + "</button>"; }).join("");
-  h += "<div class='co-head' title='Drag here to move the coach'><span class='co-grip' aria-hidden='true'>&#8942;&#8942;</span><span class='co-title'>CRT Coach</span><span class='co-tabs'>" + tabs + "</span>" +
+  h += "<div class='co-head' title='Drag here to move the coach'><span class='co-grip' aria-hidden='true'>&#8942;&#8942;</span><span class='co-title'>CRT</span><span class='co-tabs'>" + tabs + "</span>" +
     "<button type='button' data-coach='fold' class='co-x' title='" + (c.folded ? "Show the lesson" : "Fold the lesson") + "' aria-label='Fold'>" + (c.folded ? "&#9662;" : "&#9652;") + "</button>" +
     "<button type='button' data-coach='close' class='co-x' title='Close the coach' aria-label='Close'>&times;</button></div>";
   if (!c.folded) {
