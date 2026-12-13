@@ -2198,6 +2198,7 @@ function crtHidden(d) {
   var s, n, lim;
   if (!d || !d.crt) return false;
   s = S.series; n = s ? s.length : 0;
+  if (S.coach && S.coach.open && S.coach.step !== "find") return true; /* Learn and Quiz: no CRT lines of any kind, only hidden, never deleted */
   if (d.crt.auto) {
     if (!S.showCrt || d.crt.tf !== S.tf) return true;
     lim = n >= 2 ? s[n - 2].t : -Infinity;
