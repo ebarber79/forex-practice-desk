@@ -529,6 +529,10 @@
   #coach-panel button.co-tab { border-color: transparent; padding: 3px 7px; }
   #coach-panel button.co-tab.on { background: #111; color: #fff; }
   #coach-panel button.co-x { min-width: 28px; padding: 0 6px; border-color: transparent; font-size: 15px; }
+  #coach-panel .co-head > button, #coach-panel .co-tabs { flex: none; }
+  #coach-panel .co-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+  #coach-panel button.co-x { min-width: 24px; padding: 0 3px; }
+  #coach-panel button.co-tab { padding: 3px 5px; }
   #coach-panel button.pri { background: #0d47a1; color: #fff; border-color: #0d47a1; }
   #coach-panel button.on { background: #e8f1fb; border-color: #0d47a1; color: #0d47a1; }
   #coach-panel button.co-link { border: none; background: none; text-decoration: underline; color: #555; min-height: 22px; padding: 0 2px; font-size: 11px; }
@@ -2638,7 +2642,7 @@ function coachMakeTypeQ(level) {
 
 /* ---------- Question kinds (variety) ---------- */
 var COACH_KIND_LABEL = { spot: "Spot the type", role: "Name the candle", close: "Valid or failed", side: "Side and bias", target: "Target and invalidation", enter: "Time to enter?", which: "Which type?", count: "Count the inside candles", key: "Key level check", clock: "Timing window", why: "Spot the mistake", tap: "Tap the candle", multi: "Full read", tf: "True or false" };
-var COACH_KIND_FORMAT = { spot: "Yes or no", role: "Multiple choice", close: "Multiple choice", side: "Multiple choice", target: "Multiple choice", enter: "Multiple choice", which: "Multiple choice", count: "Multiple choice", key: "Multiple choice", clock: "Multiple choice", why: "Multiple choice", tap: "Tap the candle", multi: "Tap, then 2 steps", tf: "True or false" };
+var COACH_KIND_FORMAT = { spot: "Yes or no", role: "Multiple choice", close: "Multiple choice", side: "Multiple choice", target: "Multiple choice", enter: "Multiple choice", which: "Multiple choice", count: "Multiple choice", key: "Multiple choice", clock: "Multiple choice", why: "Multiple choice", tap: "Tap on the chart", multi: "Tap, then 2 steps", tf: "True or false" };
 var COACH_KIND_FORCE = null; /* test hook only: pins the quiz to one question kind */
 var COACH_KINDS = {
   1: ["spot", "role", "close", "side", "tap", "tf"],
