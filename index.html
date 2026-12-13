@@ -4045,7 +4045,7 @@ function bindOnce() {
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
   var opts = { passive: false, capture: true };
   function isUiChrome(el) {
-    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #replay-bar, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
+    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #replay-bar, #coach-panel, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
   }
   function isEmptyChartTarget(el) {
     return !!(el && (el.id === "chart" || el.tagName === "CANVAS"));
