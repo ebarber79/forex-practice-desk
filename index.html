@@ -2436,7 +2436,7 @@ function coachNudge(layout) {
     t = vis[k].t;
     if (t >= span[0] && t <= span[1]) {
       x = xAtSeries(layout, layout.visStart + k);
-      if (x - layout.slot / 2 < x0) x0 = x - layout.slot / 2; if (x + layout.slot / 2 > x1) x1 = x + layout.slot / 2;
+      if (x - layout.slot / 2 - 24 < x0) x0 = x - layout.slot / 2 - 24; if (x + layout.slot / 2 + 24 > x1) x1 = x + layout.slot / 2 + 24;
       if (yOfPrice(layout, vis[k].h) < yT) yT = yOfPrice(layout, vis[k].h); if (yOfPrice(layout, vis[k].l) > yB) yB = yOfPrice(layout, vis[k].l);
     }
   }
@@ -2483,14 +2483,14 @@ function coachNudge(layout) {
   }
   c.pos = null; coachApplyPos();
 }
-/* Small phones (under 390 px wide): the panel is nearly as wide as the chart, so when the marked candles reach down
+/* Narrow charts (under 700 px wide): the panel is nearly as wide as the chart, so when the marked candles reach down
    behind it, squeeze the price scale so those candles (and their number circles and labels) sit clear of the panel.
    Only runs when something is actually covered, and the next example resets the scale (coachFocus). */
 function coachClearSmall(layout) {
   var c = S && S.coach, hl = c && c.open ? c.hl : null, el = document.getElementById("coach-panel"), box, pr, vis, times = [], bars = [], k, j, t;
   var top = Infinity, bot = -Infinity, pt, pb, bw, bh, range, newRange, f, lo, hi, guard = 0;
   if (!hl || !el || el.hidden || c.folded) return;
-  box = coachBoxRect(); if (!box || !box.width || box.width >= 500) return;
+  box = coachBoxRect(); if (!box || !box.width || box.width >= 700) return;
   vis = layout.vis; if (!vis || !vis.length) return;
   if (hl.marks) hl.marks.forEach(function (m) { times.push(m[0]); });
   else if (hl.pair && hl.labels) times.push(hl.pair[0], hl.pair[1]);
@@ -2508,7 +2508,7 @@ function coachClearSmall(layout) {
       bar = bars[q]; x = null;
       for (j = 0; j < vis.length; j++) if (vis[j].t === bar.t) x = xAtSeries(layout, layout.visStart + j);
       if (x === null) continue;
-      if (x + layout.slot / 2 < pl || x - layout.slot / 2 > prr) continue;
+      if (x + layout.slot / 2 + 24 < pl || x - layout.slot / 2 - 24 > prr) continue;
       y0 = yOfPrice(layout, bar.h); y1 = yOfPrice(layout, bar.l);
       cy = Math.max(layout.padT + 10, y0 - 12);
       if (cy + 9 > pt - 2 && cy - 9 < pb + 2) return true;          /* number circle */
