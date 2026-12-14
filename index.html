@@ -5185,6 +5185,13 @@ function onPointerDown(e) {
     if (S.selectedId) { for (j = 0; j < S.drawings.length; j++) if (S.drawings[j].id === S.selectedId) selD = S.drawings[j]; }
     if (selD && selD.pair === S.pair && !crtHidden(selD) && !isLocked(selD)) selH = hitDrawing(selD, layout, p.x, p.y, TOUCH_HIT);
     if (selH) { S.drag = { mode: "move", id: selD.id, handle: selH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
+    /* A finger that starts within about 15px of a CRT line (drawn, auto or coach-marked) selects it and drags it, instead of panning the chart. */
+    var cl = pairDrawingsNow(), ci, ch;
+    for (ci = cl.length - 1; ci >= 0; ci--) {
+      if (!cl[ci].crt || cl[ci].pair !== S.pair || crtHidden(cl[ci]) || isLocked(cl[ci])) continue;
+      ch = hitDrawing(cl[ci], layout, p.x, p.y, 15);
+      if (ch) { S.selectedId = cl[ci].id; updateNavButtons(); S.drag = { mode: "move", id: cl[ci].id, handle: ch, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
+    }
   }
   if (isTouch && S.tool === "cursor") {
     S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor", _moved: false };
