@@ -2469,17 +2469,17 @@ function coachNudge(layout) {
   }
   /* Still not clear even after squeezing: fold the panel to its header and park the header at the edge (top or bottom) farther from the highlight.
      Only the runtime state changes; the user's saved spot is untouched. The next example (or the user's own fold tap) unfolds it again. */
-  if (!c.folded && !c.keepOpen) {
-    c.folded = true; c.autoFolded = true; c.squeeze = 0;
-    coachRender();
-    var hh = el.getBoundingClientRect().height, topGap = Math.max(0, yT - 6), botGap = Math.max(0, bh - 6 - yB);
-    var hy = topGap >= botGap ? 6 : Math.max(0, bh - hh - 6);
-    var hx = Math.max(0, Math.min(r.left - box.left, bw - el.getBoundingClientRect().width));
-    c.pos = { x: Math.round(hx), y: Math.round(hy), w: Math.round(w) };
+  /* Still not clear: never fold the panel away (that would hide Next, Restart and the other buttons).
+     Instead shrink the open panel (it scrolls) to a short strip and park it at the edge farther from the highlight. Only the runtime state changes. */
+  if (!c.folded) {
+    var topGap2 = Math.max(0, yT - 6), botGap2 = Math.max(0, bh - 6 - yB), strip = Math.max(96, Math.min(150, Math.max(topGap2, botGap2)));
+    c.squeeze = strip; el.style.maxHeight = Math.floor(strip) + "px";
+    var hh2 = el.getBoundingClientRect().height;
+    var hy2 = topGap2 >= botGap2 ? 6 : Math.max(0, bh - hh2 - 6);
+    var hx2 = Math.max(0, Math.min(r.left - box.left, bw - w));
+    c.pos = { x: Math.round(hx2), y: Math.round(hy2), w: Math.round(w) };
     coachApplyPos();
-    var rr = el.getBoundingClientRect();
-    if (!(rr.left - box.left < x1 + 10 && rr.right - box.left > x0 - 10 && rr.top - box.top < yB + 10 && rr.bottom - box.top > yT - 10)) return;
-    c.autoFolded = false; c.folded = false; coachRender();
+    return;
   }
   c.pos = null; coachApplyPos();
 }
@@ -2525,11 +2525,16 @@ function coachClearSmall(layout) {
   range = layout.maxP - layout.minP;
   if (!(range > 0)) return;
   var panelLow = pt > bh / 2;  /* panel sits in the lower half: move candles up; otherwise move them down */
+  var svMin = layout.minP, svMax = layout.maxP, plotTop = layout.padT, plotBot = layout.padT + layout.plotH;
   for (guard = 0; guard < 14 && covered(); guard++) {
     range = layout.maxP - layout.minP;
     newRange = range * 1.14;
+    svMin = layout.minP; svMax = layout.maxP;
     if (panelLow) { layout.minP = layout.maxP - newRange; }
     else { layout.maxP = layout.minP + newRange; }
+    var outNow = false;
+    for (k = 0; k < bars.length; k++) { if (yOfPrice(layout, bars[k].h) < plotTop + 2 || yOfPrice(layout, bars[k].l) > plotBot - 2) outNow = true; }
+    if (outNow) { layout.minP = svMin; layout.maxP = svMax; break; }
     S.priceScale = { auto: false, minP: layout.minP, maxP: layout.maxP };
     c.scaledSmall = true; c.scaleDirty = true;
     /* re-evaluate candle positions with the new scale */
@@ -2537,13 +2542,17 @@ function coachClearSmall(layout) {
     if (newRange > range * 40) break;
   }
   if (c.scaleDirty) { c.scaleDirty = false; scheduleDraw(); }
-  if (covered() && !c.keepOpen) {
-    /* still covered: fold the panel to its header and park it at the edge farther from the candles */
-    c.folded = true; c.autoFolded = true; coachRender();
-    var hh = el.getBoundingClientRect().height, yTopC = Infinity, yBotC = -Infinity;
+  if (covered() && !c.folded) {
+    /* still covered: never fold the panel away (its buttons must stay reachable). Shrink the open panel (it scrolls)
+       to a short strip and park it at the edge farther from the candles. */
+    var yTopC = Infinity, yBotC = -Infinity;
     for (k = 0; k < bars.length; k++) { yTopC = Math.min(yTopC, yOfPrice(layout, bars[k].h) - 22); yBotC = Math.max(yBotC, yOfPrice(layout, bars[k].l)); }
-    var hy = yTopC >= bh - yBotC ? 6 : Math.max(0, bh - hh - 6);
-    c.pos = { x: Math.round(Math.max(0, Math.min(pr.left - box.left, bw - el.getBoundingClientRect().width))), y: Math.round(hy), w: Math.round(pr.width) };
+    var topC = Math.max(0, yTopC - 6), botC = Math.max(0, bh - 6 - yBotC);
+    var strip2 = Math.max(96, Math.min(150, Math.max(topC, botC)));
+    c.squeeze = strip2; el.style.maxHeight = Math.floor(strip2) + "px";
+    var hh3 = el.getBoundingClientRect().height;
+    var hy3 = topC >= botC ? 6 : Math.max(0, bh - hh3 - 6);
+    c.pos = { x: Math.round(Math.max(0, Math.min(pr.left - box.left, bw - pr.width))), y: Math.round(hy3), w: Math.round(pr.width) };
     coachApplyPos();
   }
 }
