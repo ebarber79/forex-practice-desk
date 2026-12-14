@@ -5190,20 +5190,14 @@ function onPointerDown(e) {
   if (S.replayPick) { S.drag = { mode: "rpick", x: p.x }; S.hover = { i: indexAtX(layout, p.x), x: p.x, y: p.y }; scheduleDraw(); return; }
   if (e.shiftKey) { S.drag = { mode: "quick", a: snapTo(layout, p.x, p.y, S.magnet) }; S.quick = { a: S.drag.a, b: S.drag.a }; S.draft = null; scheduleDraw(); return; }
   if (isTouch && S.tool === "cursor" && !S.hideDrawings) {
-    /* A finger on the drawing that is already selected (its body or an end) drags that drawing, like the mouse does. Anything else pans the chart; a tap selects. */
-    var selD = null, selH = null, j;
-    if (S.selectedId) { for (j = 0; j < S.drawings.length; j++) if (S.drawings[j].id === S.selectedId) selD = S.drawings[j]; }
-    if (selD && selD.pair === S.pair && !crtHidden(selD) && !isLocked(selD)) selH = hitDrawing(selD, layout, p.x, p.y, TOUCH_HIT);
-    if (selH) { S.drag = { mode: "move", id: selD.id, handle: selH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
-    /* A finger that starts within about 15px of a CRT line (drawn, auto or coach-marked) selects it and drags it, instead of panning the chart. */
+    /* A finger that starts within about 15px of any drawing (trend line, CRT line or any other type) selects the nearest one and drags it, instead of panning the chart. The same distance measure as the mouse is used, so a nearer trend line beats a CRT line. */
     var cl = pairDrawingsNow(), ci, ch, bestD = null, bestH = null, bestDist = Infinity, dd;
-    /* Nearest CRT line wins, so a finger on one line does not grab a neighbour that happens to be within 15px. */
     for (ci = cl.length - 1; ci >= 0; ci--) {
-      if (!cl[ci].crt || cl[ci].pair !== S.pair || crtHidden(cl[ci]) || isLocked(cl[ci])) continue;
+      if (cl[ci].pair !== S.pair || crtHidden(cl[ci]) || isLocked(cl[ci])) continue;
       ch = hitDrawing(cl[ci], layout, p.x, p.y, 15);
       if (!ch) continue;
-      dd = Math.abs(p.y - yOfPrice(layout, cl[ci].a.p));
-      if (dd < bestDist) { bestDist = dd; bestD = cl[ci]; bestH = ch; }
+      dd = drawingGrabDist(cl[ci], layout, p.x, p.y);
+      if (dd < bestDist - 0.01) { bestDist = dd; bestD = cl[ci]; bestH = ch; }
     }
     if (bestD) { S.selectedId = bestD.id; updateNavButtons(); S.drag = { mode: "move", id: bestD.id, handle: bestH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
   }
