@@ -3755,6 +3755,16 @@ function handlePts(d, layout) {
   }
   return pts;
 }
+function drawingGrabDist(d, layout, x, y) {
+  var xa = xOfTime(layout, d.a.t), ya = yOfPrice(layout, d.a.p), xb, yb, pts = handlePts(d, layout), i, best = Infinity;
+  for (i = 0; i < pts.length; i++) best = Math.min(best, Math.hypot(x - pts[i].x, y - pts[i].y));
+  if (d.kind === "hline") return Math.min(best, Math.abs(y - ya));
+  if (d.kind === "vline") return Math.min(best, Math.abs(x - xa));
+  if (!d.b) return Math.min(best, Math.hypot(x - xa, y - ya));
+  xb = xOfTime(layout, d.b.t); yb = yOfPrice(layout, d.b.p);
+  if (d.kind === "hray") return Math.min(best, Math.abs(y - ya));
+  return Math.min(best, distToSeg(x, y, xa, ya, xb, yb));
+}
 function hitDrawing(d, layout, x, y, tol) {
   var bt = tol || 7, ht = tol ? tol + 6 : 8, pts = handlePts(d, layout), i, h, xa, ya, xb, yb, dir, lft, rgt, top, bot, lv, p;
   /* On a short line the end grabs must not swallow its whole body, so shrink them for fingers. */
@@ -5205,7 +5215,14 @@ function onPointerDown(e) {
   if (S.tool === "cursor") {
     var pairDrawings = S.hideDrawings ? [] : pairDrawingsNow(), hit = null, i, handle, hitD;
     if (!isTouch) {
-      for (i = pairDrawings.length - 1; i >= 0; i--) { handle = hitDrawing(pairDrawings[i], layout, p.x, p.y); if (handle) { hit = { id: pairDrawings[i].id, handle: handle, d: pairDrawings[i] }; break; } }
+      /* Nearest drawing wins when several are within the mouse grab, so a click on one line does not grab a neighbour drawn later. */
+      var bestDm = Infinity, dm;
+      for (i = pairDrawings.length - 1; i >= 0; i--) {
+        handle = hitDrawing(pairDrawings[i], layout, p.x, p.y);
+        if (!handle) continue;
+        dm = drawingGrabDist(pairDrawings[i], layout, p.x, p.y);
+        if (dm < bestDm - 0.01) { bestDm = dm; hit = { id: pairDrawings[i].id, handle: handle, d: pairDrawings[i] }; }
+      }
     }
     if (hit) {
       S.selectedId = hit.id; updateNavButtons(); scheduleDraw();
