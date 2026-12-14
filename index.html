@@ -2496,7 +2496,7 @@ function coachClearSmall(layout) {
   else if (hl.pair && hl.labels) times.push(hl.pair[0], hl.pair[1]);
   if (hl.ring) times.push(hl.ring);
   if (hl.notes) hl.notes.forEach(function (n) { times.push(n[0]); });
-  if (!times.length && hl.zone && c.lq && c.lq.type === "pick") { /* tap questions: the candles inside the shaded zone are the ones to look at */ for (k = 0; k < vis.length; k++) if (vis[k].t >= hl.zone[0] && vis[k].t <= hl.zone[1]) times.push(vis[k].t); }
+  if (!times.length && hl.zone && ((c.lq && c.lq.type === "pick") || c.step === "find")) { /* practice highlights the setup as a shaded zone only */ /* tap questions: the candles inside the shaded zone are the ones to look at */ for (k = 0; k < vis.length; k++) if (vis[k].t >= hl.zone[0] && vis[k].t <= hl.zone[1]) times.push(vis[k].t); }
   for (k = 0; k < vis.length; k++) if (times.indexOf(vis[k].t) >= 0) bars.push(vis[k]);
   if (!bars.length) return;
   pr = el.getBoundingClientRect();
