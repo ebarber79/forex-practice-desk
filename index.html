@@ -5186,12 +5186,16 @@ function onPointerDown(e) {
     if (selD && selD.pair === S.pair && !crtHidden(selD) && !isLocked(selD)) selH = hitDrawing(selD, layout, p.x, p.y, TOUCH_HIT);
     if (selH) { S.drag = { mode: "move", id: selD.id, handle: selH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
     /* A finger that starts within about 15px of a CRT line (drawn, auto or coach-marked) selects it and drags it, instead of panning the chart. */
-    var cl = pairDrawingsNow(), ci, ch;
+    var cl = pairDrawingsNow(), ci, ch, bestD = null, bestH = null, bestDist = Infinity, dd;
+    /* Nearest CRT line wins, so a finger on one line does not grab a neighbour that happens to be within 15px. */
     for (ci = cl.length - 1; ci >= 0; ci--) {
       if (!cl[ci].crt || cl[ci].pair !== S.pair || crtHidden(cl[ci]) || isLocked(cl[ci])) continue;
       ch = hitDrawing(cl[ci], layout, p.x, p.y, 15);
-      if (ch) { S.selectedId = cl[ci].id; updateNavButtons(); S.drag = { mode: "move", id: cl[ci].id, handle: ch, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
+      if (!ch) continue;
+      dd = Math.abs(p.y - yOfPrice(layout, cl[ci].a.p));
+      if (dd < bestDist) { bestDist = dd; bestD = cl[ci]; bestH = ch; }
     }
+    if (bestD) { S.selectedId = bestD.id; updateNavButtons(); S.drag = { mode: "move", id: bestD.id, handle: bestH, last: snapTo(layout, p.x, p.y, S.magnet), touch: true }; scheduleDraw(); return; }
   }
   if (isTouch && S.tool === "cursor") {
     S.drag = { mode: "pending", startX: p.x, startY: p.y, startOffset: S.view.offset, startGap: currentRightGap(), pointer: "touch", intent: "cursor", _moved: false };
