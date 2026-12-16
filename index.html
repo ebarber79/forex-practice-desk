@@ -573,9 +573,17 @@
   #crt-chat {
     position: absolute; z-index: 13; left: 64px; bottom: 72px; width: min(300px, calc(100% - 80px));
     max-height: min(300px, 46%); display: flex; flex-direction: column; overflow: hidden;
-    background: #fff; border: 1px solid #d0d0d0; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.16);
-    font-size: 13px; line-height: 1.35; color: #111;
+    background: transparent; border: 1px solid transparent; border-radius: 10px; box-shadow: none;
+    font-size: 13px; line-height: 1.35; color: #111; pointer-events: none;
   }
+  /* Idle chat lets the chart show through, so a trendline or CRT line under it stays visible and can be grabbed. */
+  #crt-chat .cc-head { pointer-events: auto; background: rgba(255,255,255,0.92); border: 1px solid #d0d0d0; border-radius: 8px; }
+  #crt-chat:not(:hover):not(:focus-within):not(.ui-touch) .cc-body { opacity: 0; }
+  #crt-chat:hover, #crt-chat:focus-within, #crt-chat.ui-touch {
+    background: rgba(255,255,255,0.97); border-color: #d0d0d0;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.16); pointer-events: auto;
+  }
+  #crt-chat:hover .cc-head, #crt-chat:focus-within .cc-head, #crt-chat.ui-touch .cc-head { border: 0; border-radius: 0; background: #fff; }
   #crt-chat[hidden] { display: none !important; }
   #crt-chat.folded { max-height: none; }
   #crt-chat.folded .cc-body { display: none; }
@@ -7155,6 +7163,15 @@ function crtChatEnsure() {
     sug.appendChild(b);
   });
   crtChat.messages.forEach(function (m) { crtChatAppend(m, true); });
+  el.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    el.classList.add("ui-touch");
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!el.classList.contains("ui-touch")) return;
+    if (e.target && el.contains(e.target)) return;
+    el.classList.remove("ui-touch");
+  });
   el.addEventListener("click", function (e) {
     var t = e.target && e.target.closest ? e.target.closest("[data-cc]") : null;
     if (!t) return;
