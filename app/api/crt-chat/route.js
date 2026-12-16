@@ -100,9 +100,8 @@ export async function POST(request) {
 async function complete(cfg, messages, context) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 25000);
-  let res;
   try {
-    res = await fetch(chatCompletionsUrl(cfg.baseUrl), {
+    const res = await fetch(chatCompletionsUrl(cfg.baseUrl), {
       method: "POST",
       signal: ctrl.signal,
       headers: {
@@ -115,26 +114,27 @@ async function complete(cfg, messages, context) {
         messages: [{ role: "system", content: buildSystemPrompt(context) }, ...messages],
       }),
     });
+    // The abort signal covers the body too. Clearing the timer before this read
+    // would let a provider that sent headers stall the reply with no limit.
+    const text = await res.text();
+    if (!res.ok) throw publicError(502, providerErrorMessage(res.status));
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw publicError(502, "The AI provider returned an unexpected response.");
+    }
+    let content = extractContent(data);
+    if (!content) throw publicError(502, "The AI provider returned an empty answer.");
+    if (cfg.apiKey && cfg.apiKey.length >= 6) content = content.split(cfg.apiKey).join("[redacted]");
+    return content.slice(0, 8000);
   } catch (err) {
+    if (err && err.publicMessage) throw err;
     const aborted = err && err.name === "AbortError";
     throw publicError(502, aborted ? "The AI provider took too long. Try again." : "Could not reach the AI provider.");
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
-  if (!res.ok) {
-    throw publicError(502, providerErrorMessage(res.status));
-  }
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw publicError(502, "The AI provider returned an unexpected response.");
-  }
-  let content = extractContent(data);
-  if (!content) throw publicError(502, "The AI provider returned an empty answer.");
-  if (cfg.apiKey && cfg.apiKey.length >= 6) content = content.split(cfg.apiKey).join("[redacted]");
-  return content.slice(0, 8000);
 }
 
 function publicError(statusCode, publicMessage) {
