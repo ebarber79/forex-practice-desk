@@ -571,7 +571,7 @@
 
   /* CRT chat: a small movable panel. Hidden until opened, so it does not cover the chart. */
   #crt-chat {
-    position: absolute; z-index: 15; left: 8px; bottom: 40px; width: min(300px, calc(100% - 16px));
+    position: absolute; z-index: 13; left: 64px; bottom: 72px; width: min(300px, calc(100% - 80px));
     max-height: min(300px, 46%); display: flex; flex-direction: column; overflow: hidden;
     background: #fff; border: 1px solid #d0d0d0; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.16);
     font-size: 13px; line-height: 1.35; color: #111;
@@ -621,8 +621,8 @@
   #tv-toolbar #btn-chat.active { background: #e8f1fb; color: #0d47a1; box-shadow: inset 0 0 0 1px #0d47a1; }
   @media (max-width: 700px) {
     #crt-chat {
-      left: 6px; right: auto; top: auto; bottom: calc(var(--time-axis-h, 28px) + 6px);
-      width: min(250px, calc(100% - 64px)); max-height: min(340px, 48%);
+      left: 46px; right: auto; top: 8px; bottom: auto;
+      width: min(230px, calc(100% - 108px)); max-height: min(220px, 34%);
     }
     #crt-chat .cc-send, #crt-chat .cc-x, #crt-chat .cc-suggest button { min-height: 36px; }
   }
@@ -2465,14 +2465,15 @@ function coachApplyPos() {
   var c = S && S.coach, el = document.getElementById("coach-panel"), box, r, w, h, x, y;
   if (!el) return;
   el.style.maxHeight = c && c.squeeze ? Math.floor(c.squeeze) + "px" : "";
-  if (!c || !c.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; return; }
-  box = coachBoxRect(); if (!box || !box.width) return;
+  if (!c || !c.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; crtChatKeepClear(); return; }
+  box = coachBoxRect(); if (!box || !box.width) { crtChatKeepClear(); return; }
   if (!c.pos.w) { r = el.getBoundingClientRect(); c.pos.w = Math.round(r.width); }
   w = Math.min(c.pos.w, box.width - 8);
   el.style.width = w + "px"; el.style.right = "auto"; el.style.bottom = "auto";
   h = el.getBoundingClientRect().height;
   x = Math.max(0, Math.min(c.pos.x, box.width - w)); y = Math.max(0, Math.min(c.pos.y, box.height - h));
   el.style.left = x + "px"; el.style.top = y + "px";
+  crtChatKeepClear();
 }
 function coachResetPos() {
   var c = S && S.coach;
@@ -7074,6 +7075,7 @@ function crtChatSetOpen(open) {
     el.hidden = false;
     crtChatEnsure();
     crtChatApplyPos();
+    crtChatKeepClear();
     crtChatProbe().then(function () { crtChatApplyMode(); crtChatFocus(); });
   } else el.hidden = true;
   renderToolbar();
@@ -7088,7 +7090,7 @@ function crtChatInit() {
   } catch (e) { crtChat.pos = null; }
   crtChat.messages = crtChatLoadHist();
   if (!crtChat.timer) crtChat.timer = setInterval(crtChatTickMeta, 700);
-  window.addEventListener("resize", crtChatApplyPos);
+  window.addEventListener("resize", function () { crtChatApplyPos(); crtChatKeepClear(); });
   crtChatProbe();
 }
 function crtChatAppHref() {
@@ -7182,6 +7184,7 @@ function crtChatWireDrag(el) {
     if (!e.target.closest || !e.target.closest(".cc-head") || e.target.closest("button, textarea, a, input")) return;
     box = document.getElementById("chart-box"); if (!box) return;
     r = el.getBoundingClientRect();
+    crtChat.dragging = true;
     dr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: r.left - box.getBoundingClientRect().left, y0: r.top - box.getBoundingClientRect().top, moved: false };
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
@@ -7200,12 +7203,14 @@ function crtChatWireDrag(el) {
     var d = dr, now, box, r;
     if (!d || (e && e.pointerId !== d.id)) return;
     dr = null;
+    crtChat.dragging = false;
     el.classList.remove("cc-dragging");
     try { el.releasePointerCapture(d.id); } catch (err) {}
     if (d.moved) {
       box = document.getElementById("chart-box"); r = el.getBoundingClientRect();
       if (box) crtChat.pos = { x: Math.round(r.left - box.getBoundingClientRect().left), y: Math.round(r.top - box.getBoundingClientRect().top) };
       crtChatApplyPos();
+      crtChatKeepClear();
       try { localStorage.setItem(CRT_CHAT_POS_KEY, JSON.stringify(crtChat.pos)); } catch (err) {}
       return;
     }
@@ -7226,6 +7231,59 @@ function crtChatApplyPos() {
   y = Math.max(0, Math.min(crtChat.pos.y, Math.max(0, box.clientHeight - h)));
   el.style.right = "auto"; el.style.bottom = "auto";
   el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px";
+}
+function crtChatHits(a, b) {
+  return a.left < b.right - 4 && a.right > b.left + 4 && a.top < b.bottom - 4 && a.bottom > b.top + 4;
+}
+/* The tutor paints above the chat. If they would share space, move the chat to a free corner so neither covers the other or the tools. */
+function crtChatKeepClear() {
+  var chat = document.getElementById("crt-chat"), box = document.getElementById("chart-box"), blocks = [], i, s, w, h, br, cr, x, y, abs;
+  if (crtChat.dragging || crtChat._clearing || !chat || chat.hidden || !box) return;
+  ["coach-panel", "tv-toolbar", "replay-bar"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el && !el.hidden && el.offsetWidth > 8 && el.offsetHeight > 8) blocks.push(el.getBoundingClientRect());
+  });
+  var zoom = document.querySelector("#chart-sec .zoom-btns");
+  if (zoom && zoom.offsetWidth > 8) blocks.push(zoom.getBoundingClientRect());
+  cr = chat.getBoundingClientRect();
+  br = box.getBoundingClientRect();
+  var coachEl = document.getElementById("coach-panel");
+  var hitsCoach = coachEl && !coachEl.hidden && crtChatHits(cr, coachEl.getBoundingClientRect());
+  function blocked(r) { for (i = 0; i < blocks.length; i++) if (crtChatHits(r, blocks[i])) return true; return false; }
+  if (!hitsCoach) {
+    var tb = document.getElementById("tv-toolbar");
+    if (tb && !tb.hidden && crtChatHits(cr, tb.getBoundingClientRect())) {
+      x = Math.round(tb.getBoundingClientRect().right - br.left + 8);
+      y = Math.round(cr.top - br.top);
+      if (x + cr.width < br.width - 4) {
+        crtChat._clearing = true;
+        crtChat.pos = { x: x, y: y };
+        crtChatApplyPos();
+        crtChat._clearing = false;
+      }
+    }
+    return;
+  }
+  if (!blocked(cr)) return;
+  w = cr.width; h = cr.height;
+  var spots = [
+    { x: br.width - w - 8, y: 8 },
+    { x: br.width - w - 8, y: br.height - h - 8 },
+    { x: 48, y: 8 },
+    { x: 48, y: br.height - h - 8 }
+  ];
+  for (s = 0; s < spots.length; s++) {
+    x = Math.max(4, Math.min(spots[s].x, br.width - w - 4));
+    y = Math.max(4, Math.min(spots[s].y, br.height - h - 4));
+    abs = { left: br.left + x, top: br.top + y, right: br.left + x + w, bottom: br.top + y + h };
+    if (!blocked(abs)) {
+      crtChat._clearing = true;
+      crtChat.pos = { x: Math.round(x), y: Math.round(y) };
+      crtChatApplyPos();
+      crtChat._clearing = false;
+      return;
+    }
+  }
 }
 function crtChatApplyMode() {
   var note = document.getElementById("cc-note"), form = document.getElementById("cc-form"), sug = document.getElementById("cc-suggest"), href, a;
