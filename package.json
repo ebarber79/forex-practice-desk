@@ -1,0 +1,15 @@
+{
+  "name": "forex-practice-desk",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test lib/chat-policy.test.mjs"
+  },
+  "dependencies": {
+    "next": "^15.5.7",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

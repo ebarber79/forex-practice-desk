@@ -568,6 +568,72 @@
     #coach-panel button { min-height: 34px; }
     #coach-panel .co-list { font-size: 13px; }
   }
+
+  /* CRT chat: a small movable panel. Hidden until opened, so it does not cover the chart. */
+  #crt-chat {
+    position: absolute; z-index: 13; left: 64px; bottom: 72px; width: min(300px, calc(100% - 80px));
+    max-height: min(300px, 46%); display: flex; flex-direction: column; overflow: hidden;
+    background: transparent; border: 1px solid transparent; border-radius: 10px; box-shadow: none;
+    font-size: 13px; line-height: 1.35; color: #111; pointer-events: none;
+  }
+  /* Idle chat lets the chart show through, so a trendline or CRT line under it stays visible and can be grabbed. */
+  #crt-chat .cc-head { pointer-events: auto; background: rgba(255,255,255,0.92); border: 1px solid #d0d0d0; border-radius: 8px; }
+  #crt-chat:not(:hover):not(:focus-within):not(.ui-touch) .cc-body { opacity: 0; }
+  #crt-chat:hover, #crt-chat:focus-within, #crt-chat.ui-touch {
+    background: rgba(255,255,255,0.97); border-color: #d0d0d0;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.16); pointer-events: auto;
+  }
+  #crt-chat:hover .cc-head, #crt-chat:focus-within .cc-head, #crt-chat.ui-touch .cc-head { border: 0; border-radius: 0; background: #fff; }
+  #crt-chat[hidden] { display: none !important; }
+  #crt-chat.folded { max-height: none; }
+  #crt-chat.folded .cc-body { display: none; }
+  #crt-chat .cc-head {
+    display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #ececec;
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; background: #fff; flex: none;
+  }
+  #crt-chat.cc-dragging .cc-head { cursor: grabbing; }
+  #crt-chat .cc-grip { color: #8a8a8a; font-size: 14px; letter-spacing: -3px; }
+  #crt-chat .cc-title { font-weight: 700; font-size: 12px; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #crt-chat .cc-body { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 6px 8px 8px; -webkit-overflow-scrolling: touch; }
+  #crt-chat .cc-note, #crt-chat .cc-meta, #crt-chat .cc-pending, #crt-chat .cc-fine { margin: 0; }
+  #crt-chat .cc-note { color: #333; font-size: 12.5px; }
+  #crt-chat .cc-note a { color: #2962ff; }
+  #crt-chat .cc-meta, #crt-chat .cc-fine, #crt-chat .cc-pending { color: #666; font-size: 11px; }
+  #crt-chat .cc-log {
+    overflow: auto; min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  }
+  #crt-chat .cc-log:empty { display: none; }
+  #crt-chat .cc-log:not(:empty) { min-height: 48px; }
+  #crt-chat .cc-msg { border-radius: 8px; padding: 4px 7px; max-width: 100%; }
+  #crt-chat .cc-user { background: #eef3ff; align-self: flex-end; }
+  #crt-chat .cc-ai { background: #f4f4f4; align-self: stretch; }
+  #crt-chat .cc-sample { background: #fff8e8; }
+  #crt-chat .cc-err { background: #fff1f0; }
+  #crt-chat .cc-who { font-size: 10px; font-weight: 700; color: #666; }
+  #crt-chat .cc-text { white-space: pre-wrap; word-break: break-word; }
+  #crt-chat .cc-suggest { display: flex; flex-wrap: wrap; gap: 4px; }
+  #crt-chat .cc-suggest[hidden], #crt-chat .cc-form[hidden], #crt-chat .cc-pending[hidden] { display: none; }
+  #crt-chat .cc-suggest button, #crt-chat .cc-x, #crt-chat .cc-send {
+    font: inherit; border: 1px solid #cfcfcf; background: #fff; color: #111; border-radius: 8px; cursor: pointer;
+  }
+  #crt-chat .cc-suggest button { font-size: 11px; text-align: left; padding: 3px 8px; min-height: 28px; border-radius: 999px; }
+  #crt-chat .cc-x { min-width: 28px; min-height: 28px; padding: 0 4px; border-color: transparent; font-size: 15px; }
+  #crt-chat .cc-note, #crt-chat .cc-meta, #crt-chat .cc-form, #crt-chat .cc-fine, #crt-chat .cc-suggest { flex: none; }
+  #crt-chat .cc-form { display: flex; gap: 4px; align-items: flex-end; }
+  #crt-chat textarea {
+    flex: 1 1 auto; width: 100%; min-height: 38px; max-height: 84px; resize: none; font: inherit; font-size: 16px;
+    padding: 6px 8px; border: 1px solid #cfcfcf; border-radius: 8px; color: #111; background: #fff;
+  }
+  #crt-chat .cc-send { min-height: 38px; padding: 4px 10px; border-color: #0d47a1; background: #0d47a1; color: #fff; }
+  #tv-toolbar #btn-chat.active { background: #e8f1fb; color: #0d47a1; box-shadow: inset 0 0 0 1px #0d47a1; }
+  @media (max-width: 700px) {
+    #crt-chat {
+      left: 46px; right: auto; top: 8px; bottom: auto;
+      width: min(230px, calc(100% - 108px)); max-height: min(220px, 34%);
+    }
+    #crt-chat .cc-send, #crt-chat .cc-x, #crt-chat .cc-suggest button { min-height: 36px; }
+  }
   #replay-bar {
     position: absolute; z-index: 13; top: 8px; left: 50%; transform: translateX(-50%);
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px;
@@ -788,6 +854,7 @@
         <div id="ctx-bar" aria-label="Drawing settings"></div>
         <div id="replay-bar" role="toolbar" aria-label="Bar replay" hidden></div>
         <div id="coach-panel" role="dialog" aria-label="CRT Coach" hidden></div>
+        <div id="crt-chat" role="dialog" aria-label="CRT chat" hidden></div>
         <div id="tool-anchors"></div>
         <div class="zoom-btns">
           <button type="button" id="zoom-in" title="Zoom in">+</button>
@@ -2406,14 +2473,15 @@ function coachApplyPos() {
   var c = S && S.coach, el = document.getElementById("coach-panel"), box, r, w, h, x, y;
   if (!el) return;
   el.style.maxHeight = c && c.squeeze ? Math.floor(c.squeeze) + "px" : "";
-  if (!c || !c.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; return; }
-  box = coachBoxRect(); if (!box || !box.width) return;
+  if (!c || !c.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ""; crtChatKeepClear(); return; }
+  box = coachBoxRect(); if (!box || !box.width) { crtChatKeepClear(); return; }
   if (!c.pos.w) { r = el.getBoundingClientRect(); c.pos.w = Math.round(r.width); }
   w = Math.min(c.pos.w, box.width - 8);
   el.style.width = w + "px"; el.style.right = "auto"; el.style.bottom = "auto";
   h = el.getBoundingClientRect().height;
   x = Math.max(0, Math.min(c.pos.x, box.width - w)); y = Math.max(0, Math.min(c.pos.y, box.height - h));
   el.style.left = x + "px"; el.style.top = y + "px";
+  crtChatKeepClear();
 }
 function coachResetPos() {
   var c = S && S.coach;
@@ -3672,6 +3740,7 @@ function iconSvg(id) {
     vline: '<path d="M10 3 V17"/>',
     crt: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17" stroke-dasharray="2 1.6"/>',
     coach: '<path d="M2 8 L10 4 L18 8 L10 12 Z"/><path d="M5 10 V14 C7 16.5 13 16.5 15 14 V10"/><path d="M18 8 V13"/>',
+    chat: '<path d="M4 5 H16 V13 H11 L7 16.5 V13 H4 Z"/>',
     crtauto: '<rect x="8" y="7.5" width="4" height="5"/><path d="M10 4.5 V7.5 M10 12.5 V15.5"/><path d="M3 4.5 H17 M3 15.5 H17"/><circle cx="16" cy="10" r="1.6" fill="currentColor" stroke="none"/>',
     rect: '<rect x="4" y="5" width="12" height="10"/>',
     fib: '<path d="M4 16 L16 4"/><path d="M4 13 H16"/><path d="M4 10 H16"/><path d="M4 7 H16"/>',
@@ -4884,6 +4953,7 @@ function bindOnce() {
     if (tool) { e.stopPropagation(); setTool(tool); return; }
     if (t.id === "btn-replay") { e.stopPropagation(); replayToggleUi(); return; }
     if (t.id === "btn-coach") { if (S.coach && S.coach.open) coachClose(); else coachOpen(); return; }
+    if (t.id === "btn-chat") { e.stopPropagation(); crtChatToggle(); return; }
     if (t.id === "btn-crt") { S.showCrt = !S.showCrt; renderToolbar(); drawChart(); persist(); return; }
     if (t.id === "btn-stay") { S.stayInTool = !S.stayInTool; renderToolbar(); persist(); return; }
     if (t.id === "btn-magnet") { S.magnet = !S.magnet; renderToolbar(); persist(); }
@@ -5071,7 +5141,7 @@ function bindOnce() {
   var box = document.getElementById("chart-box"), canvas = document.getElementById("chart"), note = document.getElementById("note-input");
   var opts = { passive: false, capture: true };
   function isUiChrome(el) {
-    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #replay-bar, #coach-panel, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
+    return !!(el && el.closest && el.closest("#tv-toolbar, #ctx-bar, #replay-bar, #coach-panel, #crt-chat, #note-input, #fib-panel, .zoom-btns, #top-overflow, #btn-more-top, #bottom-dock, #action-confirm, #del-confirm, #trade-menu"));
   }
   function isEmptyChartTarget(el) {
     return !!(el && (el.id === "chart" || el.tagName === "CANVAS"));
@@ -5962,6 +6032,7 @@ function renderToolbar() {
       "<button type='button' class='tv-icon" + (S.replay || S.replayPick ? " replay-on" : "") + "' id='btn-replay' title='Bar replay: pick a start candle and replay the chart bar by bar (Shift+R)'>" + iconSvg("replay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.showCrt ? " active" : "") + "' id='btn-crt' aria-pressed='" + (S.showCrt ? "true" : "false") + "' title='CRT on/off: automatically mark the high and low of each Candle Range Theory candle (a candle whose high or low is swept by the next one, which closes back inside). Off by default.'>" + iconSvg("crtauto") + "</button>" +
       "<button type='button' class='tv-icon" + (S.coach && S.coach.open ? " active" : "") + "' id='btn-coach' aria-pressed='" + (S.coach && S.coach.open ? "true" : "false") + "' title='CRT Coach: a short guided lesson on spotting a CRT and marking it on this chart, with practice and a quiz.'>" + iconSvg("coach") + "</button>" +
+      "<button type='button' class='tv-icon" + (crtChat && crtChat.open ? " active" : "") + "' id='btn-chat' aria-pressed='" + (crtChat && crtChat.open ? "true" : "false") + "' title='CRT chat: ask about the CRTs this chart has identified. On the public page, chat runs from the private desk.'>" + iconSvg("chat") + "</button>" +
       "<button type='button' class='tv-icon" + (S.stayInTool === true ? " active" : "") + "' id='btn-stay' title='Stay in drawing mode. Keep the same tool after each drawing.'>" + iconSvg("stay") + "</button>" +
       "<button type='button' class='tv-icon" + (S.magnet ? " active" : "") + "' id='btn-magnet' title='Snap to candle open, high, low, or close'>" + iconSvg("magnet") + "</button>" +
       "<button type='button' class='tv-icon" + (S.lockAll ? " active" : "") + "' id='btn-lock-all' title='Lock all drawings'>" + iconSvg("lock") + "</button>" +
@@ -6699,6 +6770,7 @@ function startSession(engine, saved) {
   renderUI();
   updateNavButtons();
   clampToolbar();
+  crtChatInit();
   S.raf = requestAnimationFrame(tickLoop);
 }
 
@@ -6994,6 +7066,425 @@ function rpEnsureGrip() {
     timer = setTimeout(function () { el.classList.remove("ui-touch"); }, 2500);
   }, { passive: true });
 })();
+
+/* CRT chat. Questions go to the same-origin /api/crt-chat proxy. The public copy has no proxy, so the panel says chat is on the private desk. CRT_CHAT_APP can hold that https URL. */
+var CRT_CHAT_POS_KEY = "forex-practice-desk-crt-chat-pos-v1";
+var CRT_CHAT_HIST_KEY = "forex-practice-desk-crt-chat-hist-v1";
+var CRT_CHAT_APP = "";
+var CRT_CHAT_SUGGEST = ["Why is the latest one its type?", "Where's the target on the latest one?", "Is the last CRT still valid?"];
+var crtChat = { open: false, folded: false, pos: null, mode: "checking", ready: false, model: "", provider: "", messages: [], busy: false, wired: false, built: false, metaSig: "", probing: false, probeP: null };
+
+function crtChatToggle() { crtChatSetOpen(!(crtChat && crtChat.open)); }
+function crtChatSetOpen(open) {
+  var el = document.getElementById("crt-chat");
+  crtChat.open = !!open;
+  if (!el) { renderToolbar(); return; }
+  if (crtChat.open) {
+    el.hidden = false;
+    crtChatEnsure();
+    crtChatApplyPos();
+    crtChatKeepClear();
+    crtChatProbe().then(function () { crtChatApplyMode(); crtChatFocus(); });
+  } else el.hidden = true;
+  renderToolbar();
+}
+function crtChatInit() {
+  var el = document.getElementById("crt-chat");
+  if (!el || crtChat.wired) return;
+  crtChat.wired = true;
+  try {
+    var saved = JSON.parse(localStorage.getItem(CRT_CHAT_POS_KEY) || "null");
+    if (saved && isFinite(Number(saved.x)) && isFinite(Number(saved.y))) crtChat.pos = { x: Number(saved.x), y: Number(saved.y) };
+  } catch (e) { crtChat.pos = null; }
+  crtChat.messages = crtChatLoadHist();
+  if (!crtChat.timer) crtChat.timer = setInterval(crtChatTickMeta, 700);
+  window.addEventListener("resize", function () { crtChatApplyPos(); crtChatKeepClear(); });
+  crtChatProbe();
+}
+function crtChatAppHref() {
+  var u = typeof CRT_CHAT_APP === "string" ? CRT_CHAT_APP.trim() : "";
+  if (u.indexOf("https://") !== 0) return "";
+  try {
+    var parsed = new URL(u);
+    if (parsed.protocol !== "https:") return "";
+    return parsed.href;
+  } catch (e) { return ""; }
+}
+function crtChatPublicHost() {
+  var h = (location.hostname || "").toLowerCase();
+  if (location.protocol === "file:") return true;
+  return h === "raw.githack.com" || h.endsWith(".githack.com") || h === "raw.githubusercontent.com" || h.endsWith(".github.io") || h === "cdn.jsdelivr.net" || h.endsWith(".statically.io");
+}
+function crtChatProbe() {
+  if (crtChat.probeP) return crtChat.probeP;
+  if (crtChatPublicHost()) { crtChat.mode = "offline"; crtChat.probeP = Promise.resolve(); return crtChat.probeP; }
+  var url;
+  try { url = new URL("api/crt-chat", window.location.href).href; } catch (e) { crtChat.mode = "offline"; return Promise.resolve(); }
+  var ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ac) ac.abort(); }, 4000);
+  crtChat.probing = true;
+  crtChat.probeP = fetch(url, { method: "GET", credentials: "same-origin", headers: { accept: "application/json" }, signal: ac ? ac.signal : undefined })
+    .then(function (r) {
+      var ct = r.headers.get("content-type") || "";
+      if (r.status === 401) { crtChat.mode = "signedout"; return null; }
+      if (!r.ok || ct.indexOf("json") < 0) { crtChat.mode = "offline"; return null; }
+      return r.json();
+    })
+    .then(function (data) {
+      if (data && data.available) {
+        crtChat.mode = "online";
+        crtChat.ready = !!data.ready;
+        crtChat.model = typeof data.model === "string" ? data.model : "";
+        crtChat.provider = typeof data.provider === "string" ? data.provider : "";
+      } else if (crtChat.mode !== "signedout") crtChat.mode = "offline";
+    })
+    .catch(function () { if (crtChat.mode === "checking") crtChat.mode = "offline"; })
+    .then(function () { clearTimeout(timer); crtChat.probing = false; if (crtChat.open) crtChatApplyMode(); });
+  return crtChat.probeP;
+}
+function crtChatEnsure() {
+  var el = document.getElementById("crt-chat");
+  if (!el || crtChat.built) return;
+  crtChat.built = true;
+  el.innerHTML = "<div class='cc-head' title='Drag to move. Double-tap the title to put it back.'><span class='cc-grip' aria-hidden='true'>&#8942;&#8942;</span><span class='cc-title'>CRT chat</span>" +
+    "<button type='button' class='cc-x' data-cc='fold' aria-label='Fold chat'>&#9652;</button>" +
+    "<button type='button' class='cc-x' data-cc='close' aria-label='Close chat'>&times;</button></div>" +
+    "<div class='cc-body'><p class='cc-note' id='cc-note'></p><p class='cc-meta' id='cc-meta'></p>" +
+    "<div class='cc-log' id='cc-log' aria-live='polite'></div><p class='cc-pending' id='cc-pending' hidden>Thinking…</p>" +
+    "<div class='cc-suggest' id='cc-suggest'></div>" +
+    "<form class='cc-form' id='cc-form'><textarea id='cc-input' maxlength='2000' rows='2' placeholder='Ask about these CRTs' aria-label='Question about the CRTs on the chart'></textarea>" +
+    "<button type='submit' class='cc-send'>Send</button></form>" +
+    "<p class='cc-fine'>Practice and education only. Not financial advice, and not a live market.</p></div>";
+  var sug = document.getElementById("cc-suggest");
+  CRT_CHAT_SUGGEST.forEach(function (q) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = q;
+    b.addEventListener("click", function () { crtChatSend(q); });
+    sug.appendChild(b);
+  });
+  crtChat.messages.forEach(function (m) { crtChatAppend(m, true); });
+  el.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    el.classList.add("ui-touch");
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!el.classList.contains("ui-touch")) return;
+    if (e.target && el.contains(e.target)) return;
+    el.classList.remove("ui-touch");
+  });
+  el.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("[data-cc]") : null;
+    if (!t) return;
+    var act = t.getAttribute("data-cc");
+    if (act === "close") crtChatSetOpen(false);
+    if (act === "fold") { crtChat.folded = !crtChat.folded; el.classList.toggle("folded", crtChat.folded); t.textContent = crtChat.folded ? "\u25BE" : "\u25B4"; t.setAttribute("aria-label", crtChat.folded ? "Show chat" : "Fold chat"); crtChatApplyPos(); }
+  });
+  document.getElementById("cc-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    crtChatSend(document.getElementById("cc-input").value);
+  });
+  document.getElementById("cc-input").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); crtChatSend(e.target.value); }
+  });
+  crtChatWireDrag(el);
+  ["pointerdown", "pointerup", "pointermove", "touchstart", "touchend", "wheel", "dblclick"].forEach(function (ev) {
+    el.addEventListener(ev, function (e) { e.stopPropagation(); });
+  });
+  crtChatApplyMode();
+  crtChatTickMeta();
+}
+function crtChatWireDrag(el) {
+  var dr = null, lastTap = 0;
+  el.addEventListener("pointerdown", function (e) {
+    var box, r;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!e.target.closest || !e.target.closest(".cc-head") || e.target.closest("button, textarea, a, input")) return;
+    box = document.getElementById("chart-box"); if (!box) return;
+    r = el.getBoundingClientRect();
+    crtChat.dragging = true;
+    dr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: r.left - box.getBoundingClientRect().left, y0: r.top - box.getBoundingClientRect().top, moved: false };
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener("pointermove", function (e) {
+    var dx, dy;
+    if (!dr || e.pointerId !== dr.id) return;
+    dx = e.clientX - dr.sx; dy = e.clientY - dr.sy;
+    if (!dr.moved && Math.hypot(dx, dy) < 5) return;
+    dr.moved = true;
+    el.classList.add("cc-dragging");
+    crtChat.pos = { x: dr.x0 + dx, y: dr.y0 + dy };
+    crtChatApplyPos();
+    e.preventDefault();
+  });
+  function end(e) {
+    var d = dr, now, box, r;
+    if (!d || (e && e.pointerId !== d.id)) return;
+    dr = null;
+    crtChat.dragging = false;
+    el.classList.remove("cc-dragging");
+    try { el.releasePointerCapture(d.id); } catch (err) {}
+    if (d.moved) {
+      box = document.getElementById("chart-box"); r = el.getBoundingClientRect();
+      if (box) crtChat.pos = { x: Math.round(r.left - box.getBoundingClientRect().left), y: Math.round(r.top - box.getBoundingClientRect().top) };
+      crtChatApplyPos();
+      crtChatKeepClear();
+      try { localStorage.setItem(CRT_CHAT_POS_KEY, JSON.stringify(crtChat.pos)); } catch (err) {}
+      return;
+    }
+    now = Date.now();
+    if (now - lastTap < 380) { lastTap = 0; crtChat.pos = null; try { localStorage.removeItem(CRT_CHAT_POS_KEY); } catch (err) {} crtChatApplyPos(); }
+    else lastTap = now;
+  }
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+function crtChatApplyPos() {
+  var el = document.getElementById("crt-chat"), box, w, h, x, y;
+  if (!el || el.hidden) return;
+  if (!crtChat.pos) { el.style.left = el.style.top = el.style.right = el.style.bottom = ""; return; }
+  box = document.getElementById("chart-box"); if (!box) return;
+  w = el.offsetWidth; h = el.offsetHeight;
+  x = Math.max(0, Math.min(crtChat.pos.x, Math.max(0, box.clientWidth - w)));
+  y = Math.max(0, Math.min(crtChat.pos.y, Math.max(0, box.clientHeight - h)));
+  el.style.right = "auto"; el.style.bottom = "auto";
+  el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px";
+}
+function crtChatHits(a, b) {
+  return a.left < b.right - 4 && a.right > b.left + 4 && a.top < b.bottom - 4 && a.bottom > b.top + 4;
+}
+/* The tutor paints above the chat. If they would share space, move the chat to a free corner so neither covers the other or the tools. */
+function crtChatKeepClear() {
+  var chat = document.getElementById("crt-chat"), box = document.getElementById("chart-box"), blocks = [], i, s, w, h, br, cr, x, y, abs;
+  if (crtChat.dragging || crtChat._clearing || !chat || chat.hidden || !box) return;
+  ["coach-panel", "tv-toolbar", "replay-bar"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el && !el.hidden && el.offsetWidth > 8 && el.offsetHeight > 8) blocks.push(el.getBoundingClientRect());
+  });
+  var zoom = document.querySelector("#chart-sec .zoom-btns");
+  if (zoom && zoom.offsetWidth > 8) blocks.push(zoom.getBoundingClientRect());
+  cr = chat.getBoundingClientRect();
+  br = box.getBoundingClientRect();
+  var coachEl = document.getElementById("coach-panel");
+  var hitsCoach = coachEl && !coachEl.hidden && crtChatHits(cr, coachEl.getBoundingClientRect());
+  function blocked(r) { for (i = 0; i < blocks.length; i++) if (crtChatHits(r, blocks[i])) return true; return false; }
+  if (!hitsCoach) {
+    var tb = document.getElementById("tv-toolbar");
+    if (tb && !tb.hidden && crtChatHits(cr, tb.getBoundingClientRect())) {
+      x = Math.round(tb.getBoundingClientRect().right - br.left + 8);
+      y = Math.round(cr.top - br.top);
+      if (x + cr.width < br.width - 4) {
+        crtChat._clearing = true;
+        crtChat.pos = { x: x, y: y };
+        crtChatApplyPos();
+        crtChat._clearing = false;
+      }
+    }
+    return;
+  }
+  if (!blocked(cr)) return;
+  w = cr.width; h = cr.height;
+  var spots = [
+    { x: br.width - w - 8, y: 8 },
+    { x: br.width - w - 8, y: br.height - h - 8 },
+    { x: 48, y: 8 },
+    { x: 48, y: br.height - h - 8 }
+  ];
+  for (s = 0; s < spots.length; s++) {
+    x = Math.max(4, Math.min(spots[s].x, br.width - w - 4));
+    y = Math.max(4, Math.min(spots[s].y, br.height - h - 4));
+    abs = { left: br.left + x, top: br.top + y, right: br.left + x + w, bottom: br.top + y + h };
+    if (!blocked(abs)) {
+      crtChat._clearing = true;
+      crtChat.pos = { x: Math.round(x), y: Math.round(y) };
+      crtChatApplyPos();
+      crtChat._clearing = false;
+      return;
+    }
+  }
+}
+function crtChatApplyMode() {
+  var note = document.getElementById("cc-note"), form = document.getElementById("cc-form"), sug = document.getElementById("cc-suggest"), href, a;
+  if (!note) return;
+  note.textContent = "";
+  if (crtChat.mode === "checking") note.textContent = "Checking whether CRT chat is on this page…";
+  else if (crtChat.mode === "offline") {
+    note.appendChild(document.createTextNode("Chat is available on the private practice desk, where you sign in with Grok Bot. This public page has no AI server, so the key never sits in the site. "));
+    href = crtChatAppHref();
+    if (href) {
+      a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Open the private desk";
+      note.appendChild(a); note.appendChild(document.createTextNode("."));
+    }
+  } else if (crtChat.mode === "signedout") note.textContent = "CRT chat is on this desk, but this request is not signed in. Open the private desk in a browser where you are signed in to Grok Bot.";
+  else if (!crtChat.ready) note.textContent = "Samples until AI_API_KEY is on the app Secrets card. A real answer needs that key.";
+  else note.textContent = "Asking " + (crtChat.provider || "the model") + (crtChat.model ? " (" + crtChat.model + ")" : "") + " about the CRTs on this chart. Practice only, not a live trade.";
+  if (form) form.hidden = crtChat.mode !== "online";
+  if (sug) sug.hidden = crtChat.mode !== "online" || crtChat.messages.length > 0;
+}
+function crtChatFocus() {
+  var input = document.getElementById("cc-input");
+  if (input && crtChat.mode === "online" && window.innerWidth > 700) input.focus();
+}
+function crtChatTickMeta() {
+  var el, ctx, sig, text;
+  if (!crtChat.open || !crtChat.built || !S) return;
+  try { ctx = crtChatContext(); } catch (e) { return; }
+  sig = (ctx.pair || "") + "|" + (ctx.timeframe || "") + "|" + (ctx.setupCount || 0) + "|" + (ctx.drawnOnChart ? "1" : "0") + "|" + (ctx.crtToolOn ? "1" : "0");
+  if (sig === crtChat.metaSig) return;
+  crtChat.metaSig = sig;
+  el = document.getElementById("cc-meta"); if (!el) return;
+  text = (ctx.setupCount || 0) + " CRT" + (ctx.setupCount === 1 ? "" : "s") + " on " + (ctx.pair || "") + " " + (ctx.timeframe || "");
+  if (ctx.drawnOnChart) text += ", marked on the chart.";
+  else if (ctx.coachOpen && ctx.crtToolOn) text += ". The tutor is hiding the CRT lines during this lesson.";
+  else if (!ctx.crtToolOn) text += ". The CRT tool is off, so these are not drawn yet.";
+  else text += ".";
+  el.textContent = text;
+}
+function crtChatLoadHist() {
+  try {
+    var raw = JSON.parse(sessionStorage.getItem(CRT_CHAT_HIST_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (m) { return m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"; }).slice(-16);
+  } catch (e) { return []; }
+}
+function crtChatSaveHist() {
+  try { sessionStorage.setItem(CRT_CHAT_HIST_KEY, JSON.stringify(crtChat.messages.slice(-16))); } catch (e) {}
+}
+function crtChatAppend(m, quiet) {
+  var log = document.getElementById("cc-log"), div, who, body;
+  if (!log || !m) return;
+  div = document.createElement("div");
+  div.className = "cc-msg " + (m.role === "user" ? "cc-user" : "cc-ai") + (m.sample ? " cc-sample" : "") + (m.error ? " cc-err" : "");
+  who = document.createElement("div"); who.className = "cc-who";
+  who.textContent = m.role === "user" ? "You" : (m.error ? "Chat" : (m.sample ? "Sample" : "Tutor"));
+  body = document.createElement("div"); body.className = "cc-text"; body.textContent = m.content;
+  div.appendChild(who); div.appendChild(body); log.appendChild(div);
+  if (!quiet) log.scrollTop = log.scrollHeight;
+}
+function crtChatSend(text) {
+  var q = String(text || "").replace(/^\s+|\s+$/g, ""), url, input, sug;
+  if (!q || crtChat.busy || crtChat.mode !== "online") return;
+  q = q.slice(0, 2000);
+  crtChat.messages.push({ role: "user", content: q });
+  crtChatSaveHist();
+  crtChatAppend({ role: "user", content: q });
+  input = document.getElementById("cc-input"); if (input) input.value = "";
+  sug = document.getElementById("cc-suggest"); if (sug) sug.hidden = true;
+  crtChat.busy = true;
+  var pending = document.getElementById("cc-pending"); if (pending) pending.hidden = false;
+  try { url = new URL("api/crt-chat", window.location.href).href; } catch (e) { crtChatFail("Could not reach CRT chat."); return; }
+  fetch(url, {
+    method: "POST", credentials: "same-origin",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      messages: crtChat.messages.slice(-8).map(function (m) { return { role: m.role, content: m.content, sample: !!(m.sample || m.error) }; }),
+      context: crtChatContext()
+    })
+  }).then(function (r) {
+    return r.json().then(function (data) { return { ok: r.ok, status: r.status, data: data }; }, function () { return { ok: false, status: r.status, data: null }; });
+  }).then(function (res) {
+    var data = res.data || {}, reply = res.ok && typeof data.reply === "string" ? data.reply : (data && data.error ? data.error : "The chat could not answer (" + res.status + ").");
+    var msg = { role: "assistant", content: reply, sample: !!(res.ok && data.sample), error: !res.ok };
+    crtChat.messages.push(msg); crtChatSaveHist(); crtChatAppend(msg);
+  }).catch(function () { crtChatFail("Could not reach CRT chat."); })
+    .then(function () { crtChat.busy = false; if (pending) pending.hidden = true; });
+}
+function crtChatFail(text) {
+  var msg = { role: "assistant", content: text, error: true, sample: true };
+  crtChat.messages.push(msg); crtChatSaveHist(); crtChatAppend(msg);
+  crtChat.busy = false;
+  var pending = document.getElementById("cc-pending"); if (pending) pending.hidden = true;
+}
+function crtChatCandle(bar, role, spec) {
+  return {
+    role: role,
+    timeNewYork: formatAxisFull(S.tf, bar.t) + " ET",
+    weekday: weekdayShort(bar.t),
+    open: formatPrice(spec, bar.o),
+    high: formatPrice(spec, bar.h),
+    low: formatPrice(spec, bar.l),
+    close: formatPrice(spec, bar.c)
+  };
+}
+function crtChatContext() {
+  var spec, s, lastClosed, found, tomb, forming, q, setups;
+  if (!S) return { note: "Chart is not ready.", setups: [] };
+  spec = SPECS[S.pair]; s = S.series;
+  if (!spec || !s || s.length < 3) return { pair: S.pair, timeframe: S.tf, setups: [], setupCount: 0, note: "Not enough candles loaded yet." };
+  lastClosed = s.length - 2;
+  found = crtFind(s, 0, lastClosed - 1);
+  if (found.length > CRT_MAX_SETUPS) found = found.slice(-CRT_MAX_SETUPS);
+  tomb = {};
+  (S.crtDeleted || []).forEach(function (k) { tomb[k] = true; });
+  found = found.filter(function (f) {
+    var t = s[f.i].t;
+    return !(tomb[crtKey(S.pair, S.tf, t, "H")] && tomb[crtKey(S.pair, S.tf, t, "L")]);
+  });
+  found.reverse();
+  forming = s[s.length - 1];
+  q = S.quotes && S.quotes[S.pair];
+  setups = found.map(function (f, n) { return crtChatSetup(s, f, n + 1, lastClosed, spec); });
+  return {
+    pair: spec.label || S.pair,
+    timeframe: S.tf,
+    replay: !!S.replay,
+    crtToolOn: !!S.showCrt,
+    drawnOnChart: !!S.showCrt && !(S.coach && S.coach.open && S.coach.step !== "find"),
+    coachOpen: !!(S.coach && S.coach.open),
+    price: { mid: formatPrice(spec, q ? q.mid : forming.c), bid: q ? formatPrice(spec, q.bid) : null, ask: q ? formatPrice(spec, q.ask) : null },
+    formingCandle: crtChatCandle(forming, "forming", spec),
+    lastClosedTimeNewYork: formatAxisFull(S.tf, s[lastClosed].t) + " ET",
+    setupCount: setups.length,
+    setups: setups,
+    note: setups.length ? "Setup 1 is the latest. Prices are the detector's candle prices, not a dragged line." : "No CRT in the loaded candles matches the detector."
+  };
+}
+function crtChatSetup(s, f, number, lastClosed, spec) {
+  var i = f.i, r = s[i], n = s[i + 1], H = f.swept === "H", rng = r.h - r.l, avg = coachAvgRange(s, i);
+  var poke = H ? n.h - r.h : r.l - n.l, depth = H ? (r.h - n.c) / rng : (n.c - r.l) / rng;
+  var typeNames = { 1: "Type 1: 3-candle CRT", 2: "Type 2: 2-candle CRT", 4: "Type 4: outside-bar CRT", 5: "Type 5: key level" };
+  var types = coachClassify(s, i).map(function (t) { return typeNames[t] || ("Type " + t); });
+  var keyIdx = coachKeyLevel(s, i, f.swept), sweepPx = H ? n.h : n.l, targetPx = H ? r.l : r.h;
+  var invalidatedAt = null, targetAt = null, k, b, later = [], edited = false, ny, et, week, keyWindow = null;
+  for (k = i + 2; k <= lastClosed; k++) {
+    b = s[k];
+    if (!invalidatedAt && (H ? b.c > sweepPx : b.c < sweepPx)) invalidatedAt = formatAxisFull(S.tf, b.t) + " ET";
+    if (!targetAt && (H ? b.l <= targetPx : b.h >= targetPx)) targetAt = formatAxisFull(S.tf, b.t) + " ET";
+  }
+  for (k = i + 2; k <= Math.min(lastClosed, i + 4); k++) later.push(crtChatCandle(s[k], "after sweep", spec));
+  (S.drawings || []).forEach(function (d) {
+    if (d && d.crt && d.pair === S.pair && d.crt.tf === S.tf && d.crt.t === r.t && crtEdited(d)) edited = true;
+  });
+  ny = coachNyParts(n.t); et = etParts(n.t); week = Math.floor((et.day - 1) / 7) + 1;
+  if (S.tf === "4H") keyWindow = [1, 5, 9].indexOf(ny.h) >= 0;
+  else if (S.tf === "1D") keyWindow = ["Mon", "Tue", "Wed"].indexOf(ny.wd) >= 0;
+  else if (S.tf === "1W") keyWindow = week <= 3;
+  return {
+    number: number,
+    types: types,
+    typeNote: types.length ? "Types are this desk's reading of Romeo, on top of the sweep the detector already required." : "The sweep rules passed. Delivery has not named a Romeo type yet, or there are not enough closed candles after the sweep.",
+    sweptSide: H ? "high" : "low",
+    bias: H ? "down toward the CRT low" : "up toward the CRT high",
+    crtHigh: formatPrice(spec, r.h),
+    crtLow: formatPrice(spec, r.l),
+    sweepExtreme: formatPrice(spec, sweepPx),
+    pokePercentOfRange: (poke / rng * 100).toFixed(1) + "%",
+    closeBackInsidePercent: (depth * 100).toFixed(1) + "%",
+    rangeVsAverage: avg > 0 ? (rng / avg).toFixed(2) + "x" : null,
+    target: { label: H ? "CRT low" : "CRT high", price: formatPrice(spec, targetPx) },
+    invalidation: { rule: H ? "close above the sweep high" : "close below the sweep low", price: formatPrice(spec, sweepPx) },
+    status: invalidatedAt ? "invalidated" : "still valid on closed candles",
+    invalidatedAt: invalidatedAt,
+    targetReachedAt: targetAt,
+    formingBeyondInvalidation: !invalidatedAt && (H ? s[s.length - 1].c > sweepPx : s[s.length - 1].c < sweepPx),
+    keyLevel: keyIdx == null ? null : { timeNewYork: formatAxisFull(S.tf, s[keyIdx].t) + " ET", price: formatPrice(spec, H ? s[keyIdx].h : s[keyIdx].l), barsBeforeRangeCandle: i - keyIdx },
+    timing: { sweepCandleNewYork: ny.wd + " " + ny.h + ":00", weekOfMonth: week, inKeyWindow: keyWindow },
+    linesEdited: edited,
+    rangeCandle: crtChatCandle(r, "candle 1 range", spec),
+    sweepCandle: crtChatCandle(n, "candle 2 sweep", spec),
+    laterCandles: later
+  };
+}
+
 
 boot();
 })();
